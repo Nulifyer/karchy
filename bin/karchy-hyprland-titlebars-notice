@@ -35,7 +35,7 @@ gdbus wait --session --timeout 120 org.freedesktop.Notifications || exit 0
 # The config's first pass can't tell a refused plugin from one that is still
 # coming in (it appears on the reload it asks for): by now it has, or never
 # will.
-if hyprctl plugin list 2>/dev/null | grep -q '^Plugin hyprbars '; then
+if grep -q '^Plugin hyprbars ' < <(hyprctl plugin list 2>/dev/null); then
   exit 0
 fi
 status=${KARCHY_TITLEBARS_DEST:-/var/lib/karchy-hyprland-titlebars}/status

@@ -33,7 +33,7 @@ mkdir -p "$tree"
 git -C "$root" ls-files -z -co --exclude-standard | grep -zv '^themes/' |
   tar -C "$root" --null -T - -cf - 2>/dev/null | tar -C "$tree" -xf -
 find "$tree/default/i18n" -mindepth 1 -maxdepth 1 -type d ! -name en -exec rm -rf {} +
-cp -r "$root/tests/languages/fr" "$tree/default/i18n/fr"
+cp -R "$root/tests/languages/fr" "$tree/default/i18n/fr"
 jq -s '.[0] * .[1]' "$root/default/i18n/locales.json" "$root/tests/languages/locales.json" >"$tree/default/i18n/locales.json"
 
 out=$("$tree/tools/i18n-check" --root "$tree" 2>&1) && ok "the language's catalogs pass tools/i18n-check" || bad "i18n-check: $out"
@@ -57,7 +57,7 @@ loader.exec_module(build)
 print(" ".join(build.split_names(Path(sys.argv[2]), dict(os.environ))))' "$root/packaging/build" "$1"; }
 
 mkdir -p "$t/english/default/i18n"
-cp -r "$root/default/i18n/en" "$root/default/i18n/locales.json" "$root/default/i18n/plural.jq" "$t/english/default/i18n/"
+cp -R "$root/default/i18n/en" "$root/default/i18n/locales.json" "$root/default/i18n/plural.jq" "$t/english/default/i18n/"
 cp "$root/LICENSE" "$t/english/"
 build_dir "$t/build-en" "$t/english"
 is "karchy-lang makes nothing while English is the only language" "$(names "$t/build-en")" ""
@@ -65,7 +65,7 @@ build_dir "$t/build" "$tree"
 is "...and karchy-lang-fr from default/i18n/fr" "$(names "$t/build")" "karchy-lang-fr"
 # karchy's own languages, as packaging/build makes them from this repository.
 mkdir -p "$t/shipped"
-cp -r "$root/default" "$root/LICENSE" "$t/shipped/"
+cp -R "$root/default" "$root/LICENSE" "$t/shipped/"
 build_dir "$t/build-shipped" "$t/shipped"
 # The folders under default/i18n besides English: none while karchy ships
 # English alone (D-349), and then no package.
@@ -154,7 +154,7 @@ is "installed: list" "$(run karchy-language list)" $'English\ten\tEnglish\nFranÃ
 run karchy-language fr >/dev/null 2>&1
 is "karchy-language fr switches" "$(run karchy-language)" "fr"
 is "...saved for the person" "$(cat "$home/.config/karchy/language")" "fr"
-if locale -a 2>/dev/null | grep -qix 'fr_FR.utf8'; then
+if grep -qix 'fr_FR.utf8' < <(locale -a 2>/dev/null); then
   ok "...fr_FR.UTF-8 is compiled here already"
 else
   has "...compiling fr_FR.UTF-8 through the root helper" "$(cat "$t/log")" "pkexec /usr/lib/karchy/locale-generate fr_FR.UTF-8 fr_FR.UTF-8"
@@ -226,7 +226,7 @@ cat >"$t/stubs/pacman" <<STUB
 echo "pacman \$*" >>"$t/log"
 case " \$* " in
   *" -Slq "*) cat "$t/syncdb" 2>/dev/null ;;
-  *" -S "*) [[ " \$* " == *" karchy-lang-fr "* ]] && cp -r "$t/langpkg/fr" "$K/default/i18n/fr" ;;
+  *" -S "*) [[ " \$* " == *" karchy-lang-fr "* ]] && cp -R "$t/langpkg/fr" "$K/default/i18n/fr" ;;
   *" -Rns "*) [[ " \$* " == *" karchy-lang-fr "* ]] && rm -rf "$K/default/i18n/fr" ;;
 esac
 STUB
@@ -350,7 +350,7 @@ is "...the regional format first, its own territory leading, then the zone's cou
 computer UTC br
 is "...a layout's country picks among one language's" "$(run karchy-language suggested | codes)" "pt-BR pt "
 computer Europe/Paris us
-cp -r "$t/langpkg/fr" "$K/default/i18n/fr"
+cp -R "$t/langpkg/fr" "$K/default/i18n/fr"
 is "...an installed language isn't suggested" "$(run karchy-language suggested)" ""
 rm -rf "$K/default/i18n/fr"
 

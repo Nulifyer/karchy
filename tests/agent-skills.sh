@@ -199,7 +199,7 @@ echo other >"$HOME/.agents/skills/clash/SKILL.md"
 echo earlier >"$HOME/.agents/skill-clashes/claude/clash/SKILL.md"   # an earlier clash of the same name
 mkdir -p "$HOME/.claude/skills/same"
 echo same >"$HOME/.claude/skills/same/SKILL.md"
-cp -r "$HOME/.claude/skills/same" "$HOME/.agents/skills/same"          # an identical copy
+cp -R "$HOME/.claude/skills/same" "$HOME/.agents/skills/same"          # an identical copy
 out=$(linker)
 check "clash: the folder is the link" "$(readlink "$HOME/.claude/skills")" "../.agents/skills"
 check "clash: the main folder's one stays" "$(cat "$HOME/.agents/skills/clash/SKILL.md")" "other"
@@ -293,7 +293,7 @@ check "an entry on another filesystem: nothing moved" "$(ls -A "$HOME/.claude/sk
 check "an entry on another filesystem: main folder has none of it" "$(ls -A "$HOME/.agents/skills" | tr '\n' ' ')" "karchy karchy-troubleshoot "
 rm -f "$tmp/bin/stat"
 # The guarantee the moves rest on: mv --no-copy refuses to cross filesystems.
-if mv --help | grep -q -- --no-copy && [[ -d /dev/shm && $(stat -c %d /dev/shm) != "$(stat -c %d "$tmp")" ]]; then
+if grep -q -- --no-copy < <(mv --help) && [[ -d /dev/shm && $(stat -c %d /dev/shm) != "$(stat -c %d "$tmp")" ]]; then
   mkdir -p "$tmp/cross"
   echo x >"$tmp/cross/f"
   mv --no-copy -nT -- "$tmp/cross/f" "/dev/shm/karchy-agent-skills-test.$$" 2>/dev/null

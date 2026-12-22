@@ -329,7 +329,7 @@ status() {
   } | jq -Rsc --argjson setup "$(setup_needs </dev/null)" --arg name "$me" \
     --argjson languages "$(language_entries)" \
     --arg full "$(getent passwd "$me" | cut -d: -f5 | cut -d, -f1)" \
-    --argjson admin "$(id -nG "$me" | tr ' ' '\n' | grep -qxF wheel && echo true || echo false)" \
+    --argjson admin "$(grep -qxF wheel < <(id -nG "$me" | tr ' ' '\n') && echo true || echo false)" \
     --arg groups "$(id -nG "$me")" \
     --arg held "$(sed -n 's/^FULL_CONTROL=(\(.*\))$/\1/p' "$ACCESS" 2>/dev/null)" \
     '{installed: (split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] // "")}) | add // {})}
@@ -371,8 +371,9 @@ needs_full_control() {
   local mine held
   mine=$(id -nG "$(id -un)" | tr ' ' '\n')
   held=$(sed -n 's/^FULL_CONTROL=(\(.*\))$/\1/p' "$ACCESS" 2>/dev/null | tr ' ' '\n' | grep .) || return 1
-  jq -r '$ARGS.positional as $ids | .apps[] | select(.id as $id | $ids | index($id)) | .setup.groups[]? // empty' \
-    "$CATALOG" --args "$@" | grep -xFf <(printf '%s\n' "$held") | grep -qvxFf <(printf '%s\n' "$mine")
+  grep -qvxFf <(printf '%s\n' "$mine") < <(
+    jq -r '$ARGS.positional as $ids | .apps[] | select(.id as $id | $ids | index($id)) | .setup.groups[]? // empty' \
+      "$CATALOG" --args "$@" | grep -xFf <(printf '%s\n' "$held"))
 }
 
 # "412 MB" from a count of bytes; nothing for none.
@@ -612,7 +613,7 @@ install_app() {
   while read -r group; do
     [[ -n $group ]] || continue
     getent group "$group" >/dev/null || { failed+=("$(karchy-i18n quickInstall.addingToMissingGroup "$group")"); continue; }
-    id -nG "$USER" | tr ' ' '\n' | grep -qxF "$group" && continue
+    grep -qxF "$group" < <(id -nG "$USER" | tr ' ' '\n') && continue
     if sudo usermod -aG "$group" "$USER"; then
       say quickInstall.addedYouGroupApplies "$group"
     else

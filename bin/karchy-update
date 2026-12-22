@@ -575,7 +575,7 @@ if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
   # the computer was updated with pacman alone) need the password; a
   # person's own run without it.
   if grep -q '^pending ' < <(karchy-migrate status --machine 2>/dev/null); then
-    if id -nG | grep -qw wheel; then
+    if grep -qw wheel < <(id -nG); then
       note "$(karchy-i18n update.changesToFinish)"
       LC_MESSAGES=C sudo -v || note "$(karchy-i18n update.changesWait)"
     else
@@ -615,7 +615,7 @@ fi
 # From the check's copy of the lists: a package new in this release isn't in
 # the computer's own lists until the update syncs them.
 mapfile -t karchy_names < <(pacman -Slq --dbpath "$db" karchy 2>/dev/null)
-is_karchy() { printf '%s\n' "${karchy_names[@]:-}" | grep -qxF "$1"; }
+is_karchy() { grep -qxF "$1" < <(printf '%s\n' "${karchy_names[@]:-}"); }
 
 # One grouping for both screens (the Updates window and the summary below):
 # every package of the update is in exactly one group.
@@ -1268,7 +1268,7 @@ if ((${#removed[@]} > 0)); then
 fi
 if ((${#retire_remove[@]} > 0)); then
   for name in "${retire_remove[@]}"; do
-    printf '%s\n' "${removed[@]:-}" | grep -qxF -- "$name" && continue
+    grep -qxF -- "$name" < <(printf '%s\n' "${removed[@]:-}") && continue
     pacman -Qq -- "$name" >/dev/null 2>&1 && note "$(karchy-i18n update.stillNeeded "$name")"
   done
 fi

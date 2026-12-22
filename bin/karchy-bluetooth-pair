@@ -205,7 +205,7 @@ pairing_failed() {
   case $error in
     *AuthenticationCanceled*) reason=canceled ;;
     *AuthenticationFailed* | *AuthenticationRejected*) reason=rejected ;;
-    *AuthenticationTimeout*) reason=timeout ;;
+    *AuthenticationTimeout*) reason="timeout" ;;
     *ConnectionAttemptFailed* | *"Page Timeout"*) reason=unreachable ;;
     *NotReady*) reason=no-bluetooth ;;
     *InProgress*) reason=busy ;;

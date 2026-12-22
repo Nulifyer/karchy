@@ -100,7 +100,7 @@ guest() { v exec "$1"; }
 session() { v exec --user "$1"; }
 
 finish() {
-  if v status 2>/dev/null | grep -q 'agent: answering'; then
+  if grep -q 'agent: answering' < <(v status 2>/dev/null); then
     guest 'journalctl -b -o short-monotonic --no-pager' >"$out/journal-system.txt" 2>&1
   fi
   v screenshot "$out/last.png" >/dev/null 2>&1

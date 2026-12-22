@@ -317,7 +317,7 @@ link_target() {
 # does). The device check in bring_in already keeps every move on one
 # filesystem; this is the second guard.
 MV_RENAME_ONLY=()
-if mv --help 2>/dev/null | grep -q -- '--no-copy'; then MV_RENAME_ONLY=(--no-copy); fi
+if grep -q -- '--no-copy' < <(mv --help 2>/dev/null); then MV_RENAME_ONLY=(--no-copy); fi
 
 # Move one entry to a place that must not exist yet: a rename only. A
 # relative link is made again with an absolute target at the new place, and

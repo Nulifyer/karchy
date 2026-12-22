@@ -61,7 +61,7 @@ is() { if [[ $2 == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1: got [$2], w
 keyboard() { karchy-brightness-keyboard "$@" 2>/dev/null; }
 level() { cat "$work/sys/$device/brightness"; }
 # A keyboard with that many levels above off, lit at `now`.
-make() { rm -rf "$work"/sys/* "$work"/run/*; device=$1; mkdir -p "$work/sys/$device"; echo "$2" >"$work/sys/$device/max_brightness"; echo "$3" >"$work/sys/$device/brightness"; }
+make() { rm -rf "${work:?}"/sys/* "${work:?}"/run/*; device=$1; mkdir -p "$work/sys/$device"; echo "$2" >"$work/sys/$device/max_brightness"; echo "$3" >"$work/sys/$device/brightness"; }
 
 # No keyboard backlight: nothing to say or set.
 keyboard max >/dev/null; is "no backlight: max fails" "$?" 1

@@ -304,7 +304,7 @@ status() {
     fail "$(karchy-i18n settingsStorage.disksCouldNotRead)"
 
   kept=$(kept_disks)
-  if id -nG | tr ' ' '\n' | grep -qx wheel; then administrator=true; fi
+  if grep -qx wheel < <(id -nG | tr ' ' '\n'); then administrator=true; fi
   keepable=$({ karchy-disk-fstab list 2>/dev/null || true; } | cut -f1 | jq -R -s -c 'split("\n") | map(select(. != ""))')
   # Where a speed test could write its files.
   writable=$(jq -r '.. | objects | select(.fstype != null) | (.mountpoints // [])[] | select(. != null and startswith("/"))' <<<"$devices" |
@@ -371,7 +371,7 @@ dir=""
 shares() {
   local -a sources=() targets=() states=() results=() keepers=() modes=()
   local source target options types i tries line admin=false
-  ! id -nG | tr ' ' '\n' | grep -qx wheel || admin=true
+  ! grep -qx wheel < <(id -nG | tr ' ' '\n') || admin=true
   while read -r source target _ options _; do
     [[ -n $target ]] || continue
     sources+=("$(fstab_unescape "$source")")

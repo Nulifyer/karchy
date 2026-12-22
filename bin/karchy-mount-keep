@@ -231,7 +231,7 @@ keep() {
   else
     user_header=$(karchy-i18n mountKeep.usernameEnterKeeps "//$server/$share" "$USER")
   fi
-  if ! groups | grep -qw wheel; then
+  if ! grep -qw wheel < <(groups); then
     say mountKeep.administratorApprovesSavingShare
     say mountKeep.sharesPasswordStaysYours
   fi
@@ -301,7 +301,7 @@ server_takes() {  # server_takes <username> <password>
 pick_kept() {
   local -a targets=() labels=()
   local source target options choice i admin=""
-  ! groups | grep -qw wheel || admin=1
+  ! grep -qw wheel < <(groups) || admin=1
   while read -r source target _ options _; do
     [[ -n $admin || ",$options," == *",uid=$(id -u),"* ]] || continue
     targets+=("$(fstab_unescape "$target")")

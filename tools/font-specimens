@@ -44,7 +44,7 @@ if [[ ${1:-} == --check ]]; then
   for file in "$out"/*.png; do
     [[ -e $file ]] || continue
     id=${file##*/}; id=${id%.png}
-    listed | grep -qxF -- "$id" || { echo "error: $file is for a font that is no longer listed"; failed=1; }
+    grep -qxF -- "$id" < <(listed) || { echo "error: $file is for a font that is no longer listed"; failed=1; }
   done
   exit "$failed"
 fi
@@ -84,7 +84,7 @@ for id in "${ids[@]}"; do
 <fontconfig><dir>$dir/fonts</dir><cachedir>$dir/cache</cachedir></fontconfig>
 XML
   export FONTCONFIG_FILE=$dir/fonts.conf
-  fc-list : family | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -qxF -- "$family" ||
+  grep -qxF -- "$family" < <(fc-list : family | tr ',' '\n' | sed 's/^ *//; s/ *$//') ||
     { echo "$id: $package has no family '$family'" >&2; exit 1; }
 
   draw "$family" "$name" "$dir/name.png"

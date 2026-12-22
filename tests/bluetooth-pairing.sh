@@ -470,7 +470,7 @@ fi
 # karchy ships English alone (D-349): the German is the test's own.
 lang_root=$work/lang-root
 mkdir -p "$lang_root/default/i18n/de"
-cp -r "$root/default/i18n/en" "$root/default/i18n/locales.json" "$root/default/i18n/plural.jq" "$lang_root/default/i18n/"
+cp -R "$root/default/i18n/en" "$root/default/i18n/locales.json" "$root/default/i18n/plural.jq" "$lang_root/default/i18n/"
 echo '{}' >"$lang_root/default/i18n/de/shell.json"
 echo '{}' >"$lang_root/default/i18n/de/menu.json"
 cat >"$lang_root/default/i18n/de/cli.json" <<'JSON'

@@ -45,7 +45,7 @@ fido2_key_plugged_in() {
   local descriptor
   for descriptor in /sys/class/hidraw/hidraw*/device/report_descriptor; do
     [[ -r $descriptor ]] || continue
-    od -An -v -tx1 "$descriptor" | tr -s ' \n' ' ' | grep -q " 06 d0 f1 " && return 0
+    grep -q " 06 d0 f1 " < <(od -An -v -tx1 "$descriptor" | tr -s ' \n' ' ') && return 0
   done
   return 1
 }

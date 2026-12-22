@@ -384,13 +384,13 @@ mkdir -p "$NEXT_THEME_PATH"
 # Copy official theme first, then overlay the user's theme on top. -L because
 # an official theme may link to another's files (nulifyer uses gruvbox's
 # wallpapers), and a relative link would dangle in the copy.
-cp -rL "$KARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/" 2>/dev/null
+cp -RL "$KARCHY_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/" 2>/dev/null
 
 if theme_came_from_a_repo "$USER_THEMES_PATH/$THEME_NAME"; then
   stage_installed_theme "$USER_THEMES_PATH/$THEME_NAME"
   report_ignored_theme_files
 else
-  cp -r "$USER_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/" 2>/dev/null
+  cp -R "$USER_THEMES_PATH/$THEME_NAME/"* "$NEXT_THEME_PATH/" 2>/dev/null
 fi
 
 # Generate colors.toml from alacritty.toml if theme is missing colors.toml

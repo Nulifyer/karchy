@@ -65,7 +65,7 @@ new_home() {
   export HOME=$tmp/home-$1
   rm -rf "$HOME"
   mkdir -p "$HOME/.local/state/karchy/current/next-theme"
-  cp -rL "$root/themes/$2/"* "$HOME/.local/state/karchy/current/next-theme/"
+  cp -RL "$root/themes/$2/"* "$HOME/.local/state/karchy/current/next-theme/"
   karchy-theme-set-templates
   mv "$HOME/.local/state/karchy/current/next-theme" "$HOME/.local/state/karchy/current/theme"
 }
@@ -108,7 +108,7 @@ check "a second run changes nothing" "$(snapshot)" "$before"
 jq '.defaultTheme = "ember"' "$(settings)" >"$tmp/s" && cp "$tmp/s" "$(settings)"
 rm -rf "$HOME/.local/state/karchy/current/theme"
 mkdir -p "$HOME/.local/state/karchy/current/next-theme"
-cp -rL "$root/themes/catppuccin-latte/"* "$HOME/.local/state/karchy/current/next-theme/"
+cp -RL "$root/themes/catppuccin-latte/"* "$HOME/.local/state/karchy/current/next-theme/"
 karchy-theme-set-templates
 mv "$HOME/.local/state/karchy/current/next-theme" "$HOME/.local/state/karchy/current/theme"
 helper

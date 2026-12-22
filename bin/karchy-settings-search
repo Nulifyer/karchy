@@ -52,7 +52,7 @@ has_keyboard_backlight() {
 # A battery that can stop charging early: karchy-laptop's helper says how.
 has_charge_limit() {
   [[ -x /usr/lib/karchy/charge-limit ]] || return 1
-  ! /usr/lib/karchy/charge-limit status 2>/dev/null | grep -qx 'method=none'
+  ! grep -qx 'method=none' < <(/usr/lib/karchy/charge-limit status 2>/dev/null)
 }
 has_touchpad() {
   hyprctl devices -j 2>/dev/null | jq -e '[.mice[]? | select(.name | test("touchpad|trackpad"; "i"))] | length > 0' >/dev/null

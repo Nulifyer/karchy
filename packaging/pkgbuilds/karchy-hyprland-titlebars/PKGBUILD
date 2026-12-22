@@ -67,7 +67,7 @@ package() {
   cd "omarchy-hyprland-titlebars-$_upstream"
   # The patched source, without upstream's test tools.
   install -d "$share/src"
-  cp -r --no-preserve=ownership CMakeLists.txt ./*.cpp ./*.hpp "$share/src/"
+  cp -R --no-preserve=ownership CMakeLists.txt ./*.cpp ./*.hpp "$share/src/"
   chmod -R u=rwX,go=rX "$share/src"
   # The series it supports, for the build's own check: "<min> <below>".
   echo "$_hyprland_min $_hyprland_below" >"$share/hyprland-range"

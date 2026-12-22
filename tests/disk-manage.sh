@@ -172,7 +172,7 @@ as_root resize "$clear" $((before - 4 * G)) password <<<'päss wörd 1'; done_ok
 is "the partition" "$(size "${B}1")" $((before - 4 * G))
 as_root resize "$clear" $((before - 2 * G)) password <<<'päss wörd 1'; done_ok "make it larger"
 is "the partition again" "$(size "${B}1")" $((before - 2 * G))
-btrfs scrub start -B "$(where "$clear")" 2>&1 | grep -q 'no errors found' && ok "it is whole" || bad "it has errors"
+grep -q 'no errors found' < <(btrfs scrub start -B "$(where "$clear")" 2>&1) && ok "it is whole" || bad "it has errors"
 udisksctl unmount -b "$clear" >/dev/null; udisksctl lock -b "${B}1" >/dev/null
 is "locked: format and delete" "$(can "${B}1")" "format delete"
 as_root format "${B}1" ext4 Plain; done_ok "format a locked volume"
@@ -233,8 +233,8 @@ as_root erase "$B" btrfs Sauber; done_ok "erase a disk with other things on it"
 is "one volume" "$(lsblk -nro TYPE "$B" | grep -c part)" 1
 
 echo "== a USB stick, as the person"
-"$helper" admin "$S" | grep -qx no && ok "no administrator is needed" || bad "an administrator is needed"
-"$helper" admin "$A" | grep -qx yes && ok "one is for an internal disk" || bad "none is for an internal disk"
+grep -qx no < <("$helper" admin "$S") && ok "no administrator is needed" || bad "an administrator is needed"
+grep -qx yes < <("$helper" admin "$A") && ok "one is for an internal disk" || bad "none is for an internal disk"
 as_person erase "$S" exfat PHOTOS; done_ok "erase the stick"
 is "the older table, for cameras" "$(lsblk -dno PTTYPE "$S")" dos
 is "exFAT" "$(fs "${S}1")" exfat:PHOTOS

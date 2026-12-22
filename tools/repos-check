@@ -136,7 +136,7 @@ for channel in "${channels[@]}"; do
   mapfile -t karchy < <(pacman -Slq karchy | grep -vxE 'karchy-nvidia-580xx|karchy-app-.*')
   mapfile -t apps < <(optional_of "${karchy[@]}")
   resolve "$channel: base, every [karchy] package and the apps karchy ships" "${base[@]}" "${karchy[@]}" "${apps[@]}"
-  if pacman -Slq karchy | grep -qx 'karchy-nvidia-580xx'; then
+  if grep -qx 'karchy-nvidia-580xx' < <(pacman -Slq karchy); then
     legacy[$channel]=1
   fi
 done

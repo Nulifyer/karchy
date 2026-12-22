@@ -106,7 +106,7 @@ import_conf() {
   # NetworkManager would make a second profile with the same name, which
   # nothing can then tell apart. As Windows and WireGuard's own app do, a
   # name that is taken is refused: the old profile is removed first.
-  if nmcli -t -e no -f NAME connection show 2>/dev/null | grep -qxF -- "$base"; then
+  if grep -qxF -- "$base" < <(nmcli -t -e no -f NAME connection show 2>/dev/null); then
     refuse "$(karchy-i18n networkVpn.vpnProfileNamedAlready "$base")"
   fi
   install -m 600 "$file" "$dir/$base.conf"

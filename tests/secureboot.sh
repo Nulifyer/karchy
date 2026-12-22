@@ -47,7 +47,7 @@ export PATH="$tmp/bin:$root/bin:$PATH"
 # One byte after the four attribute bytes, as efivarfs shows a variable.
 var() { printf '\x07\x00\x00\x00%b' "\\x0$2" >"$efi/$1-$guid"; }
 firmware() { # <setup mode> <secure boot>
-  rm -rf "$efi" "$tmp/log" "$tmp/run"
+  rm -rf "$efi" "${tmp:?}/log" "${tmp:?}/run"
   mkdir -p "$efi"
   var SetupMode "$1"
   var SecureBoot "$2"

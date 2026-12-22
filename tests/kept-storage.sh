@@ -61,7 +61,7 @@ is "check: a folder nothing is kept at" 65 "not a network share karchy keeps" ch
 is "check: a line karchy didn't write" 65 "not a network share karchy keeps" check share-access /mnt/hand everyone
 is "check: a disk is not a share" 65 "not a network share karchy keeps" check share-access /mnt/data everyone
 is "check: a share is not a disk" 65 "not a disk karchy keeps" check disk-access /mnt/media me
-if id -nG | tr ' ' '\n' | grep -qx wheel; then
+if grep -qx wheel < <(id -nG | tr ' ' '\n'); then
   is "check: an administrator changes someone else's share" 0 "" check share-access /mnt/theirs everyone
   is "check: an administrator changes a disk" 0 "" check disk-access /mnt/data me
 else

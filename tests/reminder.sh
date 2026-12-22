@@ -64,7 +64,7 @@ sent() {
 }
 # How many calls of one stand-in were made.
 calls() { local n=0 f; for f in "$log/$1".*; do [[ -e $f ]] && n=$((n + 1)); done; echo "$n"; }
-reset() { rm -f "$log"/*; rm -rf "$tmp/run/karchy-reminders"; }
+reset() { rm -f "${log:?}"/*; rm -rf "$tmp/run/karchy-reminders"; }
 
 # A reminder with words: one timer for 30 minutes, the words kept beside it,
 # and a confirmation.
