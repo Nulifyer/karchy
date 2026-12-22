@@ -482,6 +482,22 @@ jobs:
       - name: karchy's DNS beside the VPN (D-232)
         run: tests/network-dns-vpn.sh
 
+  # The shell's logic outside the screen: the models behind the panels and
+  # the Settings pages, and the services' and windows' own handlers run
+  # against stand-ins (tests/lib/qml-handlers.js).
+  shell-logic:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Every tests/*.js (polkit-rules.js is run by the root job's root-surface.py)
+        run: |
+          failed=0
+          for t in tests/*.js; do
+            [[ $t == tests/polkit-rules.js ]] && continue
+            node "$t" "$PWD" || { echo "FAILED: $t"; failed=1; }
+          done
+          exit "$failed"
+
   # Nothing hands out root by accident (D-337): everything installed that
   # runs as root or decides who may is in tests/root-surface.allow and meets
   # the rules there, and the helpers a person reaches through pkexec refuse

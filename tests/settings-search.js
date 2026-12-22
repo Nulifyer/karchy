@@ -124,7 +124,7 @@ const finds = {
   "animations": "Accessibility › Animation effects", "transparency": "Accessibility › Transparency effects",
   "shortcuts": "Keybindings › Keybindings",
   "region": "Language & region › Regional format", "locale": "Language & region › Regional format",
-  "format": "Language & region › Regional format", "language": "Language & region › Display language",
+  "format": "Storage › Disks", "language": "Language & region › Display language",
   "windows display language": "Language & region › Display language", "add language": "Language & region › Display language",
   "language pack": "Language & region › Installed languages",
   "date format": "Language & region › Regional format", "first day": "Language & region › First day of week"
