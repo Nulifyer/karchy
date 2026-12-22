@@ -223,6 +223,7 @@ Item {
       if (name.indexOf("monitor") === 0 || name === "configreloaded") {
         root.refresh()
         Hyprland.refreshMonitors()
+        if (name.indexOf("monitorremoved") === 0) root.monitorLeft = true
         refitTimer.restart()
       }
     }
@@ -232,11 +233,52 @@ Item {
   // floating window keeps its old size and place, so it could end up off the
   // screen with the controls that undo the change. Size it to the screen
   // again and center it, once Hyprland has reported the new monitor size.
-  // A tile is left alone: the layout already gave it its place.
+  // A tile is left alone: the layout already gave it its place. So is a
+  // window whose screen is as it was: Hyprland reloads its config for a theme
+  // or a setting too, and the window stays where the person put it, snapped
+  // or not.
+  property var screenSizes: ({})
+  property bool monitorLeft: false
+
+  // The logical size of each monitor, by name.
+  function readScreenSizes() {
+    var sizes = {}
+    var monitors = Hyprland.monitors.values
+    for (var i = 0; i < monitors.length; i++) {
+      var ipc = monitors[i].lastIpcObject
+      if (ipc && ipc.width > 0 && ipc.scale > 0)
+        sizes[monitors[i].name] = [ipc.width, ipc.height, ipc.scale, ipc.transform || 0].join(" ")
+    }
+    return sizes
+  }
+
+  // Whether a monitor that was there has another size now, or left. One
+  // that was plugged in leaves the window alone.
+  function screensChanged() {
+    var before = root.screenSizes
+    var now = root.readScreenSizes()
+    var changed = root.monitorLeft
+    for (var name in now)
+      if (before[name] !== undefined && before[name] !== now[name]) changed = true
+    root.screenSizes = now
+    root.monitorLeft = false
+    return changed
+  }
+
+  // The sizes the window opened on, read afresh: they may have changed while
+  // it was closed. With nothing to compare, this pass only notes them.
+  onOpenedChanged: {
+    if (!root.opened) return
+    root.screenSizes = {}
+    root.monitorLeft = false
+    Hyprland.refreshMonitors()
+    refitTimer.restart()
+  }
+
   Timer {
     id: refitTimer
     interval: 400
-    onTriggered: ownSize.refit(true)
+    onTriggered: if (root.screensChanged()) ownSize.refit(true)
   }
 
   // On a floating workspace the window opens at its own size (D-175).
