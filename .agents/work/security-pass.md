@@ -24,7 +24,7 @@ Out: Omarchy's own packages, Quickshell and Hyprland internals, T3 Code (its LAN
 Phase: fixes shipped; the rest is the user's, or tests nobody has asked for.
 Dependencies: the user.
 Integration: done.
-Next action: the user (1) narrows the `gh` token on the desktop, which can publish to both channels (S2, S3), and (2) runs `gh secret set KARCHY_SIGNING_KEY --env release` with the key's backup, where the NAS is mounted (GitHub gives no secret back, so an agent can't copy it). The environment is limited to `main` and `v*` since 2026-12-22. Once a nightly has been signed from it, an agent deletes the repository secret, which a workflow on any pushed branch can read until then (S1).
+Next action: the user narrows the `gh` token on the desktop, which can publish to both channels (S2, S3). S1 is closed: since 2026-12-22 the signing key is only in the `release` environment, limited to `main` and `v*`, and nightly signs with it.
 
 ## Decisions
 | Decision | Reason | Evidence |

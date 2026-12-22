@@ -12,11 +12,12 @@ refresh them, and the fingerprints, if either project replaces its key
 (`tools/repos-check`, run daily, reports when they stop working).
 `karchy-keyring` packages only karchy's own files.
 
-Created 2026-11-14: ed25519, fingerprint `70BC96FE5BD73CD9006C46D6BB27EDD9081A7977`, no expiry. The private half is the `KARCHY_SIGNING_KEY` secret on GitHub, with one backup on the NAS at `/mnt/truenas/homelab/backups/karchy/karchy-signing-key.asc`. The steps below are for replacing it.
+Created 2026-11-14: ed25519, fingerprint `70BC96FE5BD73CD9006C46D6BB27EDD9081A7977`, no expiry. The private half is the `KARCHY_SIGNING_KEY` secret of the GitHub environment `release`, with one backup on the NAS at `/mnt/homelab/backups/karchy/karchy-signing-key.asc`. The steps below are for replacing it.
 
 CI signs every package and database of the `[karchy]` repositories with one
 gpg key (D-61). Only its public half belongs here; the private half is the
-GitHub Actions secret `KARCHY_SIGNING_KEY` and lives nowhere else.
+secret `KARCHY_SIGNING_KEY` of the GitHub environment `release`, which only
+`main` and the `v*` tags can read.
 
 One-time setup, on a machine you trust:
 
@@ -26,7 +27,7 @@ fpr=$(gpg --list-keys --with-colons "karchy package signing" | awk -F: '/^fpr/ {
 gpg --export "$fpr" >packaging/keyring/karchy.gpg
 printf '%s:4:\n' "$fpr" >packaging/keyring/karchy-trusted
 : >packaging/keyring/karchy-revoked
-gpg --export-secret-keys --armor "$fpr"   # paste into the KARCHY_SIGNING_KEY secret, then
+gpg --export-secret-keys --armor "$fpr"   # into `gh secret set KARCHY_SIGNING_KEY --env release`, then
                                           # store a backup offline and delete it from this machine
 ```
 

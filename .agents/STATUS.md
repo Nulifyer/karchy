@@ -23,7 +23,7 @@ The coordinator measures karchy's start-up (the Omarchy task's next step), unles
 
 ## Blockers
 
-- The user: questions in the UI review, security, Omarchy and Files tasks, putting the signing key in the `release` environment (needs the backup on the NAS), and the hardware checks on the laptop and the desktop.
+- The user: questions in the UI review, security, Omarchy and Files tasks, and the hardware checks on the laptop and the desktop.
 - A leftover for the user: the `ci-clock` stack on the Portainer server (D-227; not checked from here).
 
 ## Verification

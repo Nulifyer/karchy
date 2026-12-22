@@ -81,4 +81,4 @@ Each full publish also puts karchy's themes for other computers in the channel's
 
 `.github/workflows/upkeep.yml` runs `ci/upkeep` every day: `tools/repos-check` (karchy still installs from the live repositories) and `tools/catalog-check`. A failure that lasts into its third day becomes one issue, closed again when the checks pass (docs/maintenance.md).
 
-Before the first run: the signing key (`keyring/README.md`) and the `KARCHY_SIGNING_KEY` secret and `KARCHY_SIGNING_KEY_ID` variable on GitHub.
+Before the first run: the signing key (`keyring/README.md`), the `KARCHY_SIGNING_KEY` secret in GitHub's environment `release`, and the `KARCHY_SIGNING_KEY_ID` variable.
