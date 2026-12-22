@@ -199,5 +199,26 @@ check "pre gone: the limit" "$(KARCHY_UPDATE_RUNS=$tmp/none KARCHY_UPDATE_SNAPSH
 mv "$tmp/pacman.log.kept" "$tmp/pacman.log"
 mv "$tmp/runs.kept" "$tmp/runs"
 
+# karchy update's own reading of the log, which decides whether the run's
+# restore point is kept and the run recorded. An update of thousands of
+# lines counts as started, as a short one does (under the script's pipefail).
+started() {
+  (
+    set -euo pipefail
+    # shellcheck disable=SC2034  # read by the function under test
+    log_start=$1
+    eval "$(sed -n '/^transaction_started() {/,/^}/p' "$root/bin/karchy-update" | sed "s|/var/log/pacman.log|$tmp/long.log|")"
+    if transaction_started; then echo yes; else echo no; fi
+  )
+}
+{
+  echo "[2026-11-26T09:00:00+0100] [PACMAN] Running 'pacman --color auto -Syu --noconfirm'"
+  echo "[2026-11-26T09:00:02+0100] [ALPM] transaction started"
+  for ((i = 0; i < 5000; i++)); do echo "[2026-11-26T09:00:03+0100] [ALPM] upgraded some-package-$i (1.2.3-1 -> 1.2.4-1)"; done
+} >"$tmp/long.log"
+check "a long update started" "$(started 0)" yes
+check "nothing started after the log's end" "$(started 5002)" no
+check "nothing started before the transaction's line" "$(started 2)" no
+
 echo "update history: $pass passed, $failures failed"
 ((failures == 0))

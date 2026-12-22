@@ -194,8 +194,10 @@ notify_failed_migrations() {
 failed_command=""
 failed_reason=""
 log_start=$(wc -l </var/log/pacman.log 2>/dev/null || echo 0)
+# Not a pipe into grep -q: grep leaves at its first match, and on a long log
+# tail then dies of SIGPIPE, which pipefail turns into "nothing started".
 transaction_started() {
-  tail -n +"$((log_start + 1))" /var/log/pacman.log 2>/dev/null | grep -q '\[ALPM\] transaction started'
+  grep -q '\[ALPM\] transaction started' < <(tail -n +"$((log_start + 1))" /var/log/pacman.log 2>/dev/null)
 }
 # NetworkManager's own check: "none" is no network, "limited" no internet.
 network_down() {
@@ -572,7 +574,7 @@ if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
   # karchy's changes to this computer that haven't run yet (one failed, or
   # the computer was updated with pacman alone) need the password; a
   # person's own run without it.
-  if karchy-migrate status --machine 2>/dev/null | grep -q '^pending '; then
+  if grep -q '^pending ' < <(karchy-migrate status --machine 2>/dev/null); then
     if id -nG | grep -qw wheel; then
       note "$(karchy-i18n update.changesToFinish)"
       LC_MESSAGES=C sudo -v || note "$(karchy-i18n update.changesWait)"
