@@ -107,6 +107,13 @@ if [[ -f $ROOT/.git ]]; then
   args+=(--volume "$common:$common:ro")
 fi
 
+# On some of GitHub's runners github.com and api.github.com resolve to
+# 127.0.0.2, where the runner's own proxy listens
+# (github.com/actions/runner-images/issues/15496). Inside the container that
+# address is the container's own, so nothing answers. Port 443 of its loopback
+# goes to the runner's, and nothing else of the runner's network does.
+[[ ${GITHUB_ACTIONS:-} == "true" ]] && args+=(--network "pasta:-T,443")
+
 # The caller's account is builder (uid 1000) inside; the container's other
 # IDs come from the caller's subordinate range.
 [[ -t 0 && -t 1 ]] && args+=(--tty)

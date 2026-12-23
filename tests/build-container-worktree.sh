@@ -2,7 +2,8 @@
 # packaging/container/run in a git worktree: git inside sees the same files
 # and tags as in a plain checkout (what packaging/build packages and
 # versions by), the repository the worktree belongs to is read-only inside,
-# and a plain checkout gets no extra mount.
+# and a plain checkout gets no extra mount. On GitHub's runners port 443 of
+# the container's loopback goes to the runner's, where its proxy may be.
 #
 # Usage: tests/build-container-worktree.sh
 # Needs podman (rootless); builds the build image if it doesn't exist yet.
@@ -43,6 +44,10 @@ for dir in "$main" "$tmp/tree"; do
 done
 check "tree: repository is read-only" "$(inside "$tmp/tree" "touch $main/.git/x 2>/dev/null && echo writable || echo read-only")" read-only
 check "main: nothing outside the checkout" "$(inside "$main" "ls -d $tmp/tree 2>/dev/null || echo absent")" absent
+
+listens='grep -qi ":01BB .* 0A " /proc/net/tcp /proc/net/tcp6 && echo forwarded || echo closed'
+check "on GitHub's runner: port 443 of the loopback" "$(GITHUB_ACTIONS=true inside "$main" "$listens")" forwarded
+check "elsewhere: port 443 of the loopback" "$(GITHUB_ACTIONS='' inside "$main" "$listens")" closed
 
 echo "build-container-worktree: $pass passed, $failures failed"
 ((failures == 0))
