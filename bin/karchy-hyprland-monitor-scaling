@@ -135,7 +135,7 @@ ask_to_keep() {
     close_question
   fi
 
-  id=$(karchy-notification-send -p -u normal -t 0 -g display \
+  id=$(karchy-notification-send -p --priority -t 0 -g display \
     "$(karchy-i18n display.scaleKeepTitle)" "$(karchy-i18n --count "$ASK_SECONDS" display.scaleKeepBody "$ASK_SECONDS")" \
     --action "$(karchy-i18n display.scaleKeep)" karchy-hyprland-monitor-scaling --keep \
     --action "$(karchy-i18n display.scaleGoBack)" karchy-hyprland-monitor-scaling --go-back) || id=0

@@ -16,7 +16,7 @@ wake() {
 on() {
   if karchy-hyprland-toggle-enabled $TOGGLE; then
     karchy-hyprland-toggle $TOGGLE off
-    karchy-notification-send -g display "$(karchy-i18n monitor.laptopEnabled)"
+    karchy-toast -g display "$(karchy-i18n monitor.laptopEnabled)"
   fi
 
   wake
@@ -24,26 +24,26 @@ on() {
 
 off() {
   if [[ -z $INTERNAL ]]; then
-    karchy-notification-send -g display "$(karchy-i18n monitor.noLaptopDisplay)"
+    karchy-toast -g display "$(karchy-i18n monitor.noLaptopDisplay)"
     exit 1
   fi
 
   # The name is written into generated Lua below, so only a plain connector
   # name may pass; anything else could execute on the next reload.
   if [[ ! $INTERNAL =~ ^[A-Za-z0-9._-]+$ ]]; then
-    karchy-notification-send -g display "$(karchy-i18n monitor.unsafeName)"
+    karchy-toast -g display "$(karchy-i18n monitor.unsafeName)"
     exit 1
   fi
 
   if ! karchy-hyprland-monitor-external-active; then
-    karchy-notification-send -g display "$(karchy-i18n monitor.onlyDisplay)"
+    karchy-toast -g display "$(karchy-i18n monitor.onlyDisplay)"
     exit 1
   fi
 
   if karchy-hyprland-toggle-disabled $TOGGLE && karchy-hyprland-toggle-disabled $MIRROR_TOGGLE; then
     printf 'hl.monitor({ output = "%s", disabled = true })\n' "$INTERNAL" >"$TOGGLE_FLAG"
-    karchy-notification-send -g display "$(karchy-i18n monitor.laptopDisabled)"
     karchy-restart-hyprctl
+    karchy-toast -g display "$(karchy-i18n monitor.laptopDisabled)"
   fi
 }
 

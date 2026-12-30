@@ -61,7 +61,7 @@ remove_feature() {
     sudo pacman --color auto -Rns --noconfirm "$PACKAGE"
   fi
   karchy-input-method stop
-  karchy-notification-send -g language "$(karchy-i18n inputCjk.removed)" || true
+  [[ ${KARCHY_NOTIFY_DONE:-true} == false ]] || karchy-notification-send -g language "$(karchy-i18n inputCjk.removed)" || true
   say inputCjk.done
 }
 

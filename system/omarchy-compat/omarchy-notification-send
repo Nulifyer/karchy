@@ -5,7 +5,9 @@
 # Omarchy's notifications default to low urgency and still pop up. karchy's
 # shell keeps an app's low-urgency notification silent, so Omasnap's "Screenshot
 # saved" with its Open and Edit buttons would never show. They come as normal
-# unless the app asks for an urgency itself (its -u comes later and wins).
+# unless the app asks for an urgency itself (its -u comes later and wins), and
+# with --priority: the person took the screenshot a moment ago, so its buttons
+# show in a full-screen app and during Do not disturb too.
 #
 # Clicking "Screenshot saved" edits the screenshot: Omasnap's Edit button
 # (--action <label> omasnap --recent <id>) moves ahead of Open, since a click
@@ -37,4 +39,4 @@ for n in "${!actions[@]}"; do
   fi
 done
 
-exec karchy-notification-send -u normal "${args[@]}"
+exec karchy-notification-send --priority -u normal "${args[@]}"

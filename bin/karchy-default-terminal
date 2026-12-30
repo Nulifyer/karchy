@@ -48,4 +48,4 @@ cat >~/.config/xdg-terminals.list <<EOF
 $desktop_id
 EOF
 
-karchy-notification-send -g "$icon" "$(karchy-i18n default.terminalSet "$name")"
+karchy-toast -g "$icon" "$(karchy-i18n default.terminalSet "$name")"

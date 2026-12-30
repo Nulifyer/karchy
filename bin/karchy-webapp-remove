@@ -72,6 +72,6 @@ rm -f -- "${desktop_file:-$DESKTOP_DIR/$APP_NAME.desktop}"
 [[ $plain_name == false ]] || rm -f -- "$ICON_DIR/$APP_NAME.png" "$OLD_ICON_DIR/$APP_NAME.png"
 
 if [[ ${KARCHY_REMOVE_NOTIFY:-true} != "false" ]]; then
-  karchy-notification-send -g webapp.remove "$(karchy-i18n webapp.removed)" "$APP_NAME"
+  karchy-toast -g webapp.remove "$(karchy-i18n quickInstall.removed "$APP_NAME")"
 fi
 update-desktop-database "$DESKTOP_DIR" &>/dev/null || true

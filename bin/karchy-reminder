@@ -71,7 +71,7 @@ show_reminders() {
 
   # A click opens the reminder card, which lists them with a Cancel each.
   if [[ -z $body ]]; then
-    karchy-notification-send -g reminder "$(karchy-i18n reminder.upcoming)" "$(karchy-i18n reminder.none)"
+    karchy-toast -g reminder "$(karchy-i18n reminder.none)"
   else
     karchy-notification-send -g reminder "$(karchy-i18n reminder.upcoming)" "${body%$'\n'}" --exec karchy-reminder -i
   fi
@@ -135,7 +135,7 @@ clear_reminders() {
 
   rm -f "$reminder_dir"/karchy-reminder-*.message 2>/dev/null || true
   refresh_indicator
-  karchy-notification-send -g reminder "$(karchy-i18n reminder.cleared)"
+  karchy-toast -g reminder "$(karchy-i18n reminder.cleared)"
 }
 
 # One reminder, by the unit name `show --json` gives.
@@ -152,7 +152,7 @@ cancel_reminder() {
   systemctl --user stop "$unit.timer" 2>/dev/null || true
   rm -f "$reminder_dir/$unit.message"
   refresh_indicator
-  karchy-notification-send -g reminder "$(karchy-i18n reminder.cancelled)"
+  karchy-toast -g reminder "$(karchy-i18n reminder.cancelled)"
 }
 
 # Set a reminder: <minutes> [message] [quiet]. A snooze is quiet: it says
@@ -165,15 +165,13 @@ set_reminder() {
     message=$(karchy-i18n --count "$minutes" reminder.minutesUp "$minutes")
   fi
 
-  local set_at remind_at unit reminder_dir message_file confirmation confirmation_title timer next existing existing_message due
+  local set_at unit reminder_dir message_file confirmation timer next existing existing_message due
   set_at=$(date +%s)
-  remind_at=$(date -d "+${minutes} minutes" +%H:%M)
   # The process id too: two reminders set in the same second are two units.
   unit="karchy-reminder-${minutes}m-$set_at-$$"
   reminder_dir="${XDG_RUNTIME_DIR:-/tmp}/karchy-reminders"
   message_file="$reminder_dir/$unit.message"
-  confirmation=$(karchy-i18n reminder.willRemindAt "$remind_at")
-  confirmation_title=$(karchy-i18n --count "$minutes" reminder.setForMinutes "$minutes")
+  confirmation=$(karchy-i18n --count "$minutes" reminder.setForMinutes "$minutes")
 
   mkdir -p "$reminder_dir"
 
@@ -188,24 +186,23 @@ set_reminder() {
     [[ $existing_message == "$custom_message" ]] || continue
     due=$((set_at + minutes * 60))
     if (( due - next < 60 )); then
-      ((quiet)) || karchy-notification-send -g reminder "$(karchy-i18n reminder.alreadySet)" \
-        "$(karchy-i18n reminder.willRemindAt "$(date -d "@$next" +%-H:%M)")"
+      ((quiet)) || karchy-toast -g reminder "$(karchy-i18n reminder.alreadySet)"
       return 0
     fi
   done < <(active_reminder_timers "$set_at")
 
   if [[ -n $custom_message ]]; then
     printf "%s" "$custom_message" >"$message_file"
-    confirmation_title=$(karchy-i18n --count "$minutes" reminder.customInMinutes "$custom_message" "$minutes")
+    confirmation=$(karchy-i18n --count "$minutes" reminder.customInMinutes "$custom_message" "$minutes")
   fi
 
   # When it fires: the message, kept on screen until answered, with Snooze.
   # A click on the card only closes it; Snooze sets the same words again.
   systemd-run --user --quiet --collect --on-active="${minutes}m" --unit="$unit" \
-    bash -c 'karchy-notification-send -g reminder -u normal -t 0 --click-closes "$(karchy-i18n reminder.title)" "$1" --action "$(karchy-i18n --count "$3" reminder.snooze "$3")" karchy-reminder snooze --with "$1"; rm -f "$2"; karchy-shell -q karchy.indicators refresh >/dev/null 2>&1 || true' bash "$message" "$message_file" "$snooze_minutes"
+    bash -c 'karchy-notification-send -g reminder --priority -t 0 --click-closes "$(karchy-i18n reminder.title)" "$1" --action "$(karchy-i18n --count "$3" reminder.snooze "$3")" karchy-reminder snooze --with "$1"; rm -f "$2"; karchy-shell -q karchy.indicators refresh >/dev/null 2>&1 || true' bash "$message" "$message_file" "$snooze_minutes"
 
   refresh_indicator
-  ((quiet)) || karchy-notification-send -g reminder "$confirmation_title" "$confirmation" --exec karchy-reminder -i
+  ((quiet)) || karchy-toast -g reminder "$confirmation"
 }
 
 usage() {

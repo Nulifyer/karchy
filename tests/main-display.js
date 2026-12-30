@@ -40,4 +40,12 @@ for (const key of ["volume-high", "volume-muted", "microphone", "keyboard", "med
 for (const key of ["brightness", "display", "app.launch"])
   assert.strictEqual(O.followsFocus(key), true, key + " follows focus")
 
+// How long it stays: a level 1.2 s, words as long as they take to read.
+const shown = (message, value, duration) => O.stateForShow("x", message, value, "100", "", duration).duration
+assert.strictEqual(shown("", "40", ""), 1200)
+assert.strictEqual(shown("Paused", "", ""), 1200)
+assert.ok(shown("Can't disable the only active display", "", "") > 2500)
+assert.strictEqual(shown("x".repeat(400), "", ""), 5000)
+assert.strictEqual(shown("Launching Steam", "", "0"), 0)
+
 console.log("main-display: ok")

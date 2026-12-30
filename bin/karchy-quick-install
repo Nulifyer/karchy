@@ -227,6 +227,12 @@ offline() {
   [[ $state == none ]]
 }
 
+# The window shows how each app went; with it open a notification would only
+# say it twice. The features (karchy-feature-*) are told with KARCHY_NOTIFY_DONE.
+window_open() {
+  [[ $(karchy-shell -q shell call karchy.quick-install isOpen "" 2>/dev/null) == true ]]
+}
+
 refresh_window() {
   command -v karchy-shell >/dev/null && karchy-shell -q shell call karchy.quick-install finished "" >/dev/null 2>&1
   # A code editor installed just now (VS Code, VSCodium, Cursor) gets the
@@ -529,6 +535,7 @@ install_app() {
     return $code
   fi
   if [[ -n $feature ]]; then
+    if window_open; then export KARCHY_NOTIFY_DONE=false; fi
     "$feature" install
     local code=$?
     refresh_window
@@ -645,7 +652,7 @@ install_app() {
     karchy-notification-send -u critical -g quick-install "$(karchy-i18n quickInstall.setupUnfinished "$name")" "$(karchy-i18n quickInstall.setupAgain "$1")" 2>/dev/null || true
     exit 1
   fi
-  karchy-notification-send -g quick-install "$(karchy-i18n quickInstall.installed "$name")" 2>/dev/null || true
+  window_open || karchy-notification-send -g quick-install "$(karchy-i18n quickInstall.installed "$name")" 2>/dev/null || true
 }
 
 remove_app() {
@@ -665,6 +672,7 @@ remove_app() {
     return $code
   fi
   if [[ -n $feature ]]; then
+    if window_open; then export KARCHY_NOTIFY_DONE=false; fi
     "$feature" remove
     local code=$?
     refresh_window
@@ -727,7 +735,7 @@ remove_app() {
   done < <(user_teardown "$app")
   refresh_firewall "$app" || say quickInstall.itsFirewallRuleStays
   refresh_window
-  karchy-notification-send -g quick-install "$(karchy-i18n quickInstall.removed "$name")" 2>/dev/null || true
+  window_open || karchy-notification-send -g quick-install "$(karchy-i18n quickInstall.removed "$name")" 2>/dev/null || true
 }
 
 # After a browser is removed, say where links go now. karchy-launch-browser

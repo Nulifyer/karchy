@@ -2,7 +2,7 @@
 # karchy-hyprland-workspace-layout-default with stand-ins for Hyprland and the
 # shell: the choice is saved as the default, every workspace's own layout is
 # dropped (the user, 2026-11-30: it applies to all workspaces, D-159), Hyprland
-# is reloaded and the notification says what happened.
+# is reloaded and the toast says what happened.
 # Usage: tests/workspace-layout-default.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -12,12 +12,11 @@ pass=0 failures=0
 check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: $1: got [$2] want [$3]"; fi; }
 
 mkdir -p "$tmp/bin" "$tmp/state"
-for name in karchy-restart-hyprctl karchy-shell karchy-notification-send hyprctl; do
+for name in karchy-restart-hyprctl karchy-shell karchy-osd hyprctl; do
   cat >"$tmp/bin/$name" <<'FAKE'
 #!/bin/bash
 echo "$(basename "$0") $*" >>"$FAKE_LOG"
 case $(basename "$0") in
-  karchy-notification-send) echo 7 ;;
   hyprctl) echo '{"str":"dwindle"}' ;;
 esac
 FAKE
@@ -42,14 +41,14 @@ check "the default is saved" "$(cat "$layouts/default.lua")" 'o.workspace_mode({
 check "no workspace keeps a layout of its own" "$(ls "$layouts")" "default.lua"
 check "the default reads back" "$(set_default)" "floating"
 check "Hyprland is reloaded" "$(grep -c '^karchy-restart-hyprctl' "$FAKE_LOG")" "1"
-check "the notification says what happened" "$(grep -c 'karchy-notification-send .*Windows now float on every workspace' "$FAKE_LOG")" "1"
+check "the toast says what happened" "$(grep -c 'karchy-osd .*Windows now float on every workspace' "$FAKE_LOG")" "1"
 
 : >"$FAKE_LOG"
 echo 'o.workspace_mode({ workspace = "2", mode = "floating" })' >"$layouts/2.lua"
 set_default dwindle
 check "back to tiling: the default" "$(cat "$layouts/default.lua")" 'o.workspace_mode({ default = "dwindle" })'
 check "back to tiling: no layouts of their own" "$(ls "$layouts")" "default.lua"
-check "back to tiling: the notification" "$(grep -c 'karchy-notification-send .*Windows now tile on every workspace' "$FAKE_LOG")" "1"
+check "back to tiling: the toast" "$(grep -c 'karchy-osd .*Windows now tile on every workspace' "$FAKE_LOG")" "1"
 
 : >"$FAKE_LOG"
 set_default sideways 2>/dev/null

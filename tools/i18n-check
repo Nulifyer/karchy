@@ -21,7 +21,8 @@ the menu's rows are retitled from en/menu.json. This fails on:
                       Accessible.name, accessibleName, ...): every string on
                       the line outside an I18n.t(...) call, which covers both
                       arms of a ternary and a glued "Used " + size;
-              notify  a string on a karchy-notification-send line in bin/ or
+              notify  a string on a karchy-notification-send or karchy-toast
+                      line in bin/ or
                       install/;
               prompt  a string on a prompt line in bin/ or install/
                       (karchy-menu-select, karchy-gum and gum's confirm,
@@ -95,13 +96,13 @@ CLI_WRAPPER = re.compile(r"^\s*(?:function\s+)?([\w-]+)\s*\(\)\s*\{\s*(?:\n\s*)?
 # A Python command's: def t(key, *args, ...) that runs karchy-i18n, called
 # t("key", ...).
 CLI_PY_WRAPPER = re.compile(r"^def\s+(\w+)\(key\b", re.M)
-NOTIFY_LINE = re.compile(r"\bkarchy-notification-send\b")
+NOTIFY_LINE = re.compile(r"\bkarchy-(?:notification-send|toast)\b")
 PROMPT_LINE = re.compile(r"\bkarchy-menu-select\b|\bkarchy-gum\s+(?:confirm|choose|input)\b|"
                          r"(?<![\w-])gum\s+(?:confirm|choose|input|spin)\b|\bkarchy-file-choose\b.*--title")
 
 
 # The commands whose lines are prompts; their own files are their usage text.
-PROMPT_COMMANDS = ("karchy-notification-send", "karchy-menu-select", "karchy-gum", "karchy-file-choose")
+PROMPT_COMMANDS = ("karchy-notification-send", "karchy-toast", "karchy-menu-select", "karchy-gum", "karchy-file-choose")
 
 
 def read_json(path):

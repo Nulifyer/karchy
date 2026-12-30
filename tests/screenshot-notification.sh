@@ -32,23 +32,23 @@ send() { PATH=$tmp:$PATH bash "$root/system/omarchy-compat/omarchy-notification-
 check "Edit comes first and runs karchy's editor command" \
   "$(send -g "" --app-name omasnap -t 7000 "Screenshot saved" "3,840 × 1,600 · 932.0 kB" --image /s/a.png \
     --action Open xdg-open --action Edit /usr/bin/omasnap --recent 30fd --with "/s/my shot.png")" \
-  "[-u][normal][-g][][--app-name][omasnap][-t][7000][Screenshot saved][3,840 × 1,600 · 932.0 kB][--image][/s/a.png][--action][Edit][karchy-capture-screenshot-edit][--recent][30fd][--action][Open][xdg-open][--with][/s/my shot.png]"
+  "[--priority][-u][normal][-g][][--app-name][omasnap][-t][7000][Screenshot saved][3,840 × 1,600 · 932.0 kB][--image][/s/a.png][--action][Edit][karchy-capture-screenshot-edit][--recent][30fd][--action][Open][xdg-open][--with][/s/my shot.png]"
 
 check "an Edit that is first already stays first" \
   "$(send "Screenshot saved" --action Edit omasnap --recent 30fd --action Open xdg-open --with /s/a.png)" \
-  "[-u][normal][Screenshot saved][--action][Edit][karchy-capture-screenshot-edit][--recent][30fd][--action][Open][xdg-open][--with][/s/a.png]"
+  "[--priority][-u][normal][Screenshot saved][--action][Edit][karchy-capture-screenshot-edit][--recent][30fd][--action][Open][xdg-open][--with][/s/a.png]"
 
 check "another app's buttons are left alone" \
   "$(send "Hi" --action Open xdg-open --action Show foo --with /x)" \
-  "[-u][normal][Hi][--action][Open][xdg-open][--action][Show][foo][--with][/x]"
+  "[--priority][-u][normal][Hi][--action][Open][xdg-open][--action][Show][foo][--with][/x]"
 
 check "text that reads like an option is left alone" \
   "$(send "Hello" "--action body")" \
-  "[-u][normal][Hello][--action body]"
+  "[--priority][-u][normal][Hello][--action body]"
 
 check "an app's own urgency still wins" \
   "$(send -u critical "Hi" --exec foo bar)" \
-  "[-u][normal][-u][critical][Hi][--exec][foo][bar]"
+  "[--priority][-u][normal][-u][critical][Hi][--exec][foo][bar]"
 
 check "the editor opens on the focused monitor" \
   "$(PATH=$tmp:$PATH "$root/bin/karchy-capture-screenshot-edit" --recent 30fd "/s/my shot.png")" \

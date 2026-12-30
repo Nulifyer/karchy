@@ -57,6 +57,13 @@ function isMuted(iconName) {
   return String(iconName || "") !== "" && (icon === "audio.volume.muted" || icon === "audio.mic.muted")
 }
 
+// How long a toast stays, in ms: a level the usual 1.2 s, words as long as
+// they take to read, up to 5 s.
+function defaultDuration(message, hasProgress) {
+  if (hasProgress) return 1200
+  return clamp(800 + String(message || "").length * 60, 1200, 5000)
+}
+
 // fmt(value) writes the percentage in the display language; QML passes
 // I18n.formatNumber, and without it the digits stay as they are.
 function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, fmt, headphones) {
@@ -66,7 +73,8 @@ function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, r
   var hasProgress = rawValue !== "" && !isNaN(parsedValue) && rawMessage === ""
   var value = hasProgress ? clamp(parsedValue, 0, maxValue) : 0
   var percent = hasProgress ? Math.round(value * 100 / maxValue) : -1
-  var parsedDuration = parseInt(rawDuration || "1200", 10)
+  var usual = defaultDuration(rawMessage, hasProgress)
+  var parsedDuration = parseInt(rawDuration || String(usual), 10)
 
   return {
     iconKey: String(iconName || "").toLowerCase(),
@@ -76,7 +84,7 @@ function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, r
     muted: hasProgress && isMuted(iconName),
     message: String(rawMessage || (hasProgress ? (rawProgressText || number(percent) + "%") : "")),
     icon: iconFor(iconName, percent, headphones),
-    duration: isNaN(parsedDuration) ? 1200 : Math.max(0, parsedDuration)
+    duration: isNaN(parsedDuration) ? usual : Math.max(0, parsedDuration)
   }
 }
 
@@ -85,6 +93,7 @@ if (typeof module !== "undefined") {
     widestIcon: widestIcon,
     iconFor: iconFor,
     isMuted: isMuted,
+    defaultDuration: defaultDuration,
     stateForShow: stateForShow,
     followsFocus: followsFocus
   }

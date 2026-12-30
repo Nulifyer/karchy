@@ -60,7 +60,7 @@ install_feature() {
     exit 1
   fi
   sudo systemctl enable --now cups.socket cups-browsed.service
-  karchy-notification-send -g printer "$(karchy-i18n printing.added)" || true
+  [[ ${KARCHY_NOTIFY_DONE:-true} == false ]] || karchy-notification-send -g printer "$(karchy-i18n printing.added)" || true
   say printing.done
 }
 
@@ -79,7 +79,7 @@ remove_feature() {
   sudo systemctl disable --now cups-browsed.service cups.socket cups.service 2>/dev/null || true
   remove_legacy
   ((${#installed[@]} == 0)) || sudo pacman --color auto -Rns --noconfirm "${installed[@]}"
-  karchy-notification-send -g printer "$(karchy-i18n printing.removed)" || true
+  [[ ${KARCHY_NOTIFY_DONE:-true} == false ]] || karchy-notification-send -g printer "$(karchy-i18n printing.removed)" || true
   say printing.done
 }
 

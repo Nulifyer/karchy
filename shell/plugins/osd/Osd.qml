@@ -7,6 +7,10 @@ import qs.Commons as Commons
 import qs.Ui
 import "OsdModel.js" as OsdModel
 
+// The toast (D-386): what a key or a click just did, at the bottom of the
+// screen for a moment, over everything and never in the way of a click. A
+// level (volume, brightness) or one line of words. Nothing keeps it: what the
+// person would want to find later is a notification instead.
 Item {
   id: root
 
@@ -35,7 +39,7 @@ Item {
   // it; the progress bar's hard edge keeps the full gap.
   readonly property int messageGap: Math.round(root.gap * 2 / 3)
   readonly property int barWidth: Style.size(142)
-  readonly property int maxMessageWidth: root.mediaOsd ? Style.size(325) : Style.size(190)
+  readonly property int maxMessageWidth: root.mediaOsd ? Style.size(325) : Style.size(480)
 
   // Nerd Font glyphs draw well outside their monospace cell, so the icon
   // column is measured by ink rather than by advance width. Progress OSDs pin
@@ -87,7 +91,7 @@ Item {
   function open(payloadJson) {
     try {
       var p = JSON.parse(payloadJson || "{}")
-      show(p.icon || "", p.message || "", p.value === undefined ? "" : String(p.value), p.max === undefined ? "100" : String(p.max), p.progressText || "", p.duration === undefined ? "1200" : String(p.duration), p.audioSink || "")
+      show(p.icon || "", p.message || "", p.value === undefined ? "" : String(p.value), p.max === undefined ? "100" : String(p.max), p.progressText || "", p.duration === undefined ? "" : String(p.duration), p.audioSink || "")
     } catch (e) {}
   }
 

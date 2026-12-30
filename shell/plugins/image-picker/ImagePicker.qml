@@ -426,8 +426,8 @@ Item {
     pendingDeleteTheme = ""
   }
 
-  // Removal itself is karchy-theme-remove's job (including its guards and
-  // notification); the picker only refreshes its rows once it finishes.
+  // Removal itself is karchy-theme-remove's job (including its guards);
+  // the picker only refreshes its rows once it finishes.
   function confirmDeleteTheme() {
     var name = pendingDeleteTheme
     deleteConfirmOpen = false

@@ -59,4 +59,4 @@ fi
 mkdir -p "$(dirname "$editor_file")"
 printf '%s\n' "$editor" >"$editor_file"
 
-karchy-notification-send -g "$icon" "$(karchy-i18n default.editorSet "$name")"
+karchy-toast -g "$icon" "$(karchy-i18n default.editorSet "$name")"

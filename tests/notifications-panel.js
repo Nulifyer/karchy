@@ -13,7 +13,7 @@ const St = new Function("Security", "Markup", storeSrc + "\nreturn { parseOption
 // ---- what pops up (Delivery.verdict) and what waits in the panel (Delivery.waits)
 const LOW = 0, NORMAL = 1, CRITICAL = 2
 const n = (app, urgency, extra) => Object.assign({ app, urgency }, extra || {})
-// Allow: a popup. Low urgency from an app goes silently; karchy's own low toasts still show.
+// Allow: a popup. Low urgency from an app goes silently; karchy's own low ones still show.
 assert.strictEqual(D.verdict(n("Signal", NORMAL), false, undefined), "")
 assert.strictEqual(D.verdict(n("Signal", LOW), false, undefined), "low")
 assert.strictEqual(D.verdict(n("karchy-action", LOW), false, undefined), "")
@@ -23,11 +23,13 @@ assert.strictEqual(D.verdict(n("Signal", NORMAL), false, "silent"), "muted")
 assert.strictEqual(D.verdict(n("Signal", CRITICAL), false, "silent"), "")
 assert.strictEqual(D.verdict(n("Signal", CRITICAL), false, "off"), "blocked")
 assert.strictEqual(D.verdict(n("Signal", NORMAL, { code: "123456" }), false, "off"), "blocked")
-// Do not disturb: everything but sign-in codes, karchy's own toasts and bare critical notify-send.
+// Do not disturb: everything but sign-in codes, critical ones of karchy's and bare notify-send, and karchy's --priority ones.
 assert.strictEqual(D.verdict(n("Signal", NORMAL), true, undefined), "silenced")
 assert.strictEqual(D.verdict(n("Signal", CRITICAL), true, undefined), "silenced")
 assert.strictEqual(D.verdict(n("Signal", NORMAL, { code: "123456" }), true, "silent"), "")
-assert.strictEqual(D.verdict(n("karchy-action", NORMAL), true, undefined), "")
+assert.strictEqual(D.verdict(n("karchy-action", NORMAL), true, undefined), "silenced")
+assert.strictEqual(D.verdict(n("karchy-action", NORMAL, { priority: true }), true, undefined), "")
+assert.strictEqual(D.verdict(n("Signal", NORMAL, { priority: true }), true, undefined), "silenced")
 assert.strictEqual(D.verdict(n("notify-send", CRITICAL), true, undefined), "")
 assert.strictEqual(D.verdict(n("notify-send", NORMAL), true, undefined), "silenced")
 // The whole table: each sender × the app's mode × Do not disturb × urgency.
@@ -44,7 +46,7 @@ const VERDICTS = [
   ["code", "silent", ". . . | . . ."],
   ["code", "priority", ". . . | . . ."],
   ["code", "off", "blocked blocked blocked | blocked blocked blocked"],
-  ["karchy-action", undefined, ". . . | . . ."],
+  ["karchy-action", undefined, ". . . | silenced silenced ."],
   ["notify-send", undefined, ". . . | silenced silenced ."],
 ]
 for (const [sender, mode, expected] of VERDICTS) {
@@ -113,12 +115,12 @@ assert.strictEqual(D.waits(n("Signal", NORMAL, { transient: true }), "expired"),
 assert.strictEqual(D.waits(n("karchy-action", LOW), "expired"), false)
 assert.strictEqual(D.waits(n("karchy-action", NORMAL), "expired"), true)
 assert.deepStrictEqual(["muted", "low", "silenced", "expired"].map(D.silent), [true, true, false, false])
-// What got no popup is kept, except karchy's own toasts and bare notify-send. Held back by the
-// screensaver, one of those that stays until dismissed (a due reminder) is kept too.
+// What got no popup is kept, karchy's own too, except bare notify-send. Held back by the
+// screensaver, one of those that stays until dismissed is kept too.
 assert.strictEqual(D.recorded(n("Signal", NORMAL), false, false), true)
-assert.strictEqual(D.recorded(n("karchy-action", NORMAL), false, true), false)
-assert.strictEqual(D.recorded(n("karchy-action", NORMAL), true, false), false)
-assert.strictEqual(D.recorded(n("karchy-action", NORMAL), true, true), true)
+assert.strictEqual(D.recorded(n("karchy-action", NORMAL), false, false), true)
+assert.strictEqual(D.recorded(n("notify-send", NORMAL), true, false), false)
+assert.strictEqual(D.recorded(n("karchy-action", NORMAL, { transient: true }), true, true), false)
 assert.strictEqual(D.recorded(n("notify-send", NORMAL, { transient: true }), true, true), false)
 
 // ---- Do not disturb turns on by itself (D-295), as Windows' automatic rules:
@@ -216,7 +218,7 @@ assert.deepStrictEqual(gaps(M.rows(list.concat([quiet, going]), ongoing, {})),
   ["", "card", "section", "card", "card", "section", "card"])
 // An app with one ongoing and one alerting notification has one row in each section, not a group.
 assert.deepStrictEqual(show(M.rows([going, e("t2", "Transmission", 60)], ongoing, {})), ["[ongoing]", "dl", "[alerting]", "t2"])
-// Karchy's own toasts and bare notify-send have no app to name: one System group, with no rule key.
+// Karchy's own and bare notify-send have no app to name: one System group, with no rule key.
 const sys = M.rows([e("x", "notify-send", 2), e("y", "karchy-action", 1, { groupKey: "toast:y" })], {}, {})
 assert.deepStrictEqual(show(sys), ["x*2"])
 assert.strictEqual(sys[0].system, true)

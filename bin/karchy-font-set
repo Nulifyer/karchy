@@ -114,7 +114,7 @@ if ((${#waiting[@]})); then
   done
   karchy-notification-send -g look.font "$(karchy-i18n font.changed "$now")" "$(karchy-i18n font.openWindowsKeep "$list")"
 else
-  karchy-notification-send -g look.font "$(karchy-i18n font.changed "$now")"
+  karchy-toast -g look.font "$(karchy-i18n font.changed "$now")"
 fi
 
 if [[ $font_name == reset ]]; then

@@ -403,6 +403,8 @@ jobs:
         run: tests/reminder.sh
       - name: A notification sent from outside the session finds the person's bus
         run: tests/notification-send.sh
+      - name: What karchy says is a toast or a notification (D-386)
+        run: tests/notification-kinds.sh
       - name: An NVIDIA driver updated under the loaded module (D-270)
         run: tests/hw-nvidia-stale.sh
 

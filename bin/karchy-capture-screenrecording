@@ -113,7 +113,7 @@ start_webcam_overlay() {
   if [[ -z $WEBCAM_DEVICE ]]; then
     WEBCAM_DEVICE=$(karchy-capture-webcam-list | sed -n '1s/[[:space:]].*//p')
     if [[ -z $WEBCAM_DEVICE ]]; then
-      karchy-notification-send -g audio.camera -u critical -t 3000 "$(karchy-i18n capture.noWebcam)"
+      karchy-toast -g audio.camera "$(karchy-i18n capture.noWebcam)"
       return 1
     fi
   fi
@@ -544,15 +544,15 @@ stop_screenrecording() {
     # mpv is a shipped app that may have been removed.
     command -v mpv >/dev/null || open_with=(xdg-open)
 
-    karchy-notification-send -g record "$(karchy-i18n capture.recordingSaved)" "$(recording_details "$filename")" \
+    karchy-notification-send --priority -g record "$(karchy-i18n capture.recordingSaved)" "$(recording_details "$filename")" \
       -t 10000 "${image_args[@]}" \
       --action "$(karchy-i18n capture.recordingOpen)" "${open_with[@]}" \
       --action "$(karchy-i18n capture.recordingCut)" omacut \
       --with "$filename"
 
-    # The shell loads the preview into memory when the toast appears and never
-    # re-reads the file, so it only has to outlive that load -- not the toast.
-    # A toast held back behind others appears later, so give it half a minute.
+    # The shell loads the preview into memory when the card appears and never
+    # re-reads the file, so it only has to outlive that load -- not the card.
+    # A card held back behind others appears later, so give it half a minute.
     (
       sleep 30
       rm -f "$preview"

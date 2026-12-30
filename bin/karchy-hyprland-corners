@@ -38,4 +38,4 @@ for mode in sharp rounded; do
 done
 
 karchy-restart-hyprctl
-karchy-notification-send -g window.corners "$LABEL"
+karchy-toast -g window.corners "$LABEL"

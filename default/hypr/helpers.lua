@@ -302,7 +302,7 @@ end
 -- icon: an optional name from default/karchy/icons.json, shown on the toast.
 function o.notify(message, icon)
   local glyph = icon and ("-g " .. shell_quote(icon) .. " ") or ""
-  return "karchy-notification-send -u low " .. glyph .. shell_quote(message)
+  return "karchy-toast " .. glyph .. shell_quote(message)
 end
 
 -- What makes apps float on their own account, so a floating workspace can

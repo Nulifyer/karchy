@@ -5,13 +5,14 @@
 
 var CRITICAL = 2
 
-// Karchy's own action toasts and bare notify-send critical alerts get through
-// Do not disturb. Critical alone is not enough: chat apps send
-// critical to force visibility, under their own app name.
+// Karchy's own and bare notify-send's critical alerts get through Do not
+// disturb, and karchy's own sent with --priority (a due reminder, a question
+// that answers itself). Critical alone is not enough: chat apps send critical
+// to force visibility, under their own app name.
 function bypassesQuiet(row) {
   var app = String((row && row.app) || "")
-  if (app === "karchy-action") return true
-  return app === "notify-send" && Number(row.urgency) === CRITICAL
+  if (app === "karchy-action" && row.priority === true) return true
+  return (app === "karchy-action" || app === "notify-send") && Number(row.urgency) === CRITICAL
 }
 
 // The buttons a card offers, in the order it draws them and the number keys
@@ -36,14 +37,13 @@ function deeds(row, senderActions) {
 // quiet drops them rather than holding them.
 function isEphemeral(row) {
   if (row && row.transient === true) return true
-  var app = String((row && row.app) || "")
-  return app === "notify-send" || app === "karchy-action"
+  return String((row && row.app) || "") === "notify-send"
 }
 
 // Whether one that got no popup is kept (history, and the panel where it
 // waits). Nobody looks back at an ephemeral one, with one exception: what the
 // screensaver held back (`away`) and was sent to stay until dismissed
-// (`stays`: a due reminder, a failure) is why the person was told at all, and
+// (`stays`: a script's own alert) is why the person was told at all, and
 // they were not there to see it.
 function recorded(row, away, stays) {
   if (!isEphemeral(row)) return true
@@ -52,7 +52,7 @@ function recorded(row, away, stays) {
 
 var LOW = 0
 
-// Karchy's own toasts and bare notify-send: no app to name or to set a rule for.
+// Karchy's own and bare notify-send: no app to name or to set a rule for.
 function isSystem(row) {
   var app = String((row && row.app) || "")
   return app === "" || app === "notify-send" || app === "karchy-action"
@@ -77,7 +77,7 @@ function verdict(row, doNotDisturb, mode) {
   if (doNotDisturb && mode !== "priority") return "silenced"
   if (Number(row && row.urgency) === CRITICAL) return ""
   if (mode === "silent") return "muted"
-  // Karchy's own low-urgency toasts are feedback for something just done.
+  // A script's low one still shows: no app of its name lists it as silent.
   if (Number(row && row.urgency) === LOW && !isSystem(row)) return "low"
   return ""
 }

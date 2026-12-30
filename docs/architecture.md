@@ -119,7 +119,7 @@ Don't dim text with `Qt.darker()` or a hand-picked alpha: `Qt.darker()` makes da
 | `opacity.faint` / `quiet` / `line` / `soft` / `ring` / `dim` / `mark` / `edge` / `scrim` / `veil` | 0.04 / 0.08 / 0.12 / 0.18 / 0.28 / 0.35 / 0.45 / 0.6 / 0.7 / 0.85 | How strongly a colour is laid over a surface where it isn't a control's state (`Util.alpha(color, Style.opacity.line)`): a pane's tint / a rule or fill inside a surface / a divider or a track's empty part / the box behind an icon / a ring at rest / a primary button that can't be used / a tinted border / a message's border / what dims a window behind a dialog / the plate under a label on a picture. A control's states are the fill and border alphas of `[controls]`, which a theme can change. |
 | `radius.surface` / `radius.control` | Hyprland rounding / `min(rounding, 4)` | Cards, windows, panels, popups, tooltips / buttons, rows, fields inside them. |
 | `border.surface` / `border.control` | `max(1, space(2))` / `normalBorderWidth` | Popups, the menu, polkit, the OSD / controls, cards, tooltips. |
-| `motion.fast` / `base` / `slow` | 120 / 200 / 320 ms, always through `Style.duration()` | Hover and color / open, morph, move / toasts, progress. |
+| `motion.fast` / `base` / `slow` | 120 / 200 / 320 ms, always through `Style.duration()` | Hover and color / open, morph, move / notifications, progress. |
 | `spacing.panelWidth`, `panelWidthWide`, `sidebarWidth`, `formLabelWidth`, `actionButtonSize`, `heroGap` | 380, 560, 200, 170, 22, 14 | The sizes panels, windows and forms had repeated as literals. |
 | `spacing.iconColumn`, `panelMaxHeight`, `dialogWidth`, `dialogButtonWidth`, `rowButtonWidth`, `rowWidth`, `textMaxWidth`, `cardHeaderHeight`, `osdBottomMargin` | 22, 560, 420, 88, 80, 240, 620, 34 or the title and a control's padding, 67 | The column a row's leading icon stands in / the height a panel scrolls at / a dialog's card (a password, a question, the menu) / the least a dialog's button is wide / the least a button at a row's end is wide / what a list's row asks for / the longest line of running text on a page / the title line of a card summoned over the desktop / how far above the screen's edge the OSD and the lock's messages stand. |
 | `spacing.windowNarrow`, `formWide`, `pageMaxWidth` | 720, 560, 1000 | Where a window and a page change form (Narrow windows, below): a window under the first has no sidebar beside its page; a page under the second has no label column; a page grows no wider than the third. |
@@ -232,6 +232,27 @@ A bar panel answers "what's running, and is it OK?" and allows one-step actions.
 - **Window keyboard:** Tab goes from the sidebar (filter, the list as one stop, its buttons) to the page; j/k or the arrows move through the list and the page follows; Ctrl+F filters; Escape closes. The focused control scrolls into view. Narrow, the menu button is the one stop before the page and the keyboard starts on it: Enter, Space or Down opens the pane (Ctrl+F does too), the arrows or j/k move in it, Enter or Space chooses and puts the keyboard on the page, Escape closes it and leaves the keyboard on the button.
 - **Settings' keyboard** follows Windows Settings (D-197): its page list is one Tab stop; the arrows or j/k move the keyboard through it without changing the page, Enter or Space opens the row's page, Tab or Right goes to the page's first control, and Shift+Tab comes back to the open page's row. The list scrolls with a scrollbar where the window is too low for it. Escape closes what is open on the page first (a dropdown's list, an (i) tip, a page's explanation, a question) and only another Escape the window: popups report their closing to `Commons.PopupGuard`, and the window ignores an Escape that follows one within half a second.
 
+### Toasts and notifications
+
+A toast answers something the person just did. A notification tells them something they didn't know (D-386).
+
+| | Toast | Notification |
+|---|---|---|
+| Cause | a key or a click, a moment ago | an app, a timer, the system, or a job left running |
+| Missed | nothing is lost | the person would want to find it |
+| Holds | one line, no buttons | a title, text, buttons, a picture |
+| Afterwards | gone | waits in the bell's panel |
+| Do not disturb | shows | waits in the panel, but for urgent ones |
+| Where | the bottom of the screen | the corner chosen for popups |
+| From a command | `karchy-toast -g <icon> <message>`; a level with `karchy-osd -p` | `karchy-notification-send` |
+| In the shell | `shell.summon("karchy.osd", …)` | `notifications/NotificationCard.qml` draws it |
+
+- **Neither** when the result is already on screen: the editor that opened, the row that went, the window that shows "Installed".
+- **A failure that needs explaining or fixing** is a notification, also right after a click. One that only says there was nothing to do ("No minimized windows") is a toast.
+- **Through Do not disturb** goes a critical notification, and one of karchy's own sent with `--priority`: something the person set for now (a due reminder), a question that answers itself, a low battery, or what the person just made and may act on at once (a screenshot, a recording). Everything else of karchy's waits like an app's.
+- **Never low urgency** for karchy's own (`-u low`): it pops up like a notification and is lost like a toast. `tests/notification-kinds.sh` fails on one.
+- A toast stays 1.2 to 5 seconds, by the length of its words, and the newest takes the place of the one before.
+
 ### The bar: floating and docked
 
 `bar.style` in `~/.config/karchy/shell.json` decides how the bar sits on each monitor. Set it with `karchy bar style <auto|floating|docked|cycle>` or in Settings › Appearance.
@@ -247,7 +268,7 @@ A bar panel answers "what's running, and is it OK?" and allows one-step actions.
 - **Reserved space follows the bar** (the user's choice over a constant reservation): floating reserves margin + thickness, docked the thickness. The exclusive zone takes the new state at once, not the animation, so a maximized window resizes in the same step as the maximize. On a workspace switch the windows of the arriving workspace slide by the margin together with the bar.
 - **Transition.** 200 ms, `Style.duration` and `Style.easeOut`; instant when Hyprland animations are off.
 - **Under a real fullscreen window** that covers the screen nothing changes: the bar stays under it and takes no input (`BarModel.fullscreenOn`). A fullscreen column the scrolling layout has scrolled out of view doesn't count, and an open special workspace decides by its own windows, since the bar shows over the workspace under it.
-- **What others read.** `bar.barSizeFor(screen)` and `screenBarSizes` publish the footprint, thickness plus the drawn margin. Panels, popups, toasts and plugins clear the bar by it, so they move with the strip.
+- **What others read.** `bar.barSizeFor(screen)` and `screenBarSizes` publish the footprint, thickness plus the drawn margin. Panels, popups, notifications and plugins clear the bar by it, so they move with the strip.
 - **Input.** Floating, the band between the strip and the screen edge takes input too, so a pointer pushed against the edge stays on the bar.
 - **Events.** The bar refreshes Hyprland's window list on `fullscreen` (sent for maximize too), `activewindowv2`, `openwindow`, `movewindowv2` and `moveworkspacev2`, its workspace list on `fullscreen`, `activewindowv2` and `moveworkspacev2`, and its monitor list on `activespecialv2`, `moveworkspacev2` and monitor hotplug; a screen whose place or size changes refreshes windows and monitors. A burst refreshes each once. `BarModel.dockedOn` decides the state and `BarModel.fullscreenOn` the input; `tools/bar-model-check` tests both.
 

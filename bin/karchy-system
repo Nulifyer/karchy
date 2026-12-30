@@ -346,7 +346,7 @@ case ${2:-} in
       # One waiting request at a time: the newest replaces it.
       systemctl --user stop "$pending_unit.service" 2>/dev/null || true
       run_detached "$mode" --unit="$pending_unit"
-      karchy-notification-send -g "$icon" -t 0 --transient \
+      karchy-notification-send -g "$icon" -t 0 --transient --priority \
         "$(karchy-i18n "system.${words}Pending")" "$(karchy-i18n system.pendingBody "$(head -n 1 <<<"$installing")")" \
         --action "$(karchy-i18n system.pendingCancel)" systemctl --user stop "$pending_unit.service" || true
     else

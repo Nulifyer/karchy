@@ -39,7 +39,7 @@ status=$?
 
 # Exit 3: no backgrounds to offer (karchy-menu-images opens no empty picker).
 if (( status == 3 )); then
-  karchy-notification-send -g look.background "$(karchy-i18n theme.noBackground)" -t 2000
+  karchy-toast -g look.background "$(karchy-i18n theme.noBackground)"
 fi
 
 # Exit 4: Browse….

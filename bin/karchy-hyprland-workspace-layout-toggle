@@ -3,17 +3,6 @@
 # karchy:summary=Cycle the current active workspace through the dwindle, scrolling, and floating layouts
 # karchy:args=[back]
 
-# Layout changes replace one notification instead of stacking a new one for
-# each press, so cycling through the layouts leaves a single, current one.
-notify_layout() {
-  local state="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/workspace-layout-notification"
-  local last id
-  [[ -r $state ]] && read -r last <"$state"
-  if id=$(karchy-notification-send -p -r "${last:-0}" -g look.layout "$1") && [[ $id =~ ^[0-9]+$ ]]; then
-    mkdir -p "$(dirname "$state")" && printf '%s\n' "$id" >"$state"
-  fi
-}
-
 DIRECTION=${1:-next}
 if [[ $DIRECTION != "next" && $DIRECTION != "back" ]]; then
   echo "Usage: karchy-hyprland-workspace-layout-toggle [back]" >&2
@@ -71,17 +60,17 @@ if hyprctl eval "$APPLY" >/dev/null 2>&1; then
 fi
 
 if (( ! APPLIED )); then
-  notify_layout "$(karchy-i18n layout.needsReload)"
+  karchy-toast -g look.layout "$(karchy-i18n layout.needsReload)"
 elif [[ $NEW_MODE == "$(karchy-hyprland-workspace-layout-default)" ]] && rm -f "$MODE_FILE"; then
   # Cycled onto the default, a workspace goes back to following it, so a later
   # change of the default reaches it too.
-  notify_layout "$SET_MESSAGE"
+  karchy-toast -g look.layout "$SET_MESSAGE"
 elif mkdir -p "$MODES_DIR" && printf '%s\n' "$APPLY" >"$MODE_FILE"; then
-  notify_layout "$SET_MESSAGE"
+  karchy-toast -g look.layout "$SET_MESSAGE"
 else
   # The mode is on screen but nothing will bring it back, and the next press
   # reads the mode from this file, so say so rather than counting it as set.
-  notify_layout "$UNSAVED_MESSAGE"
+  karchy-toast -g look.layout "$UNSAVED_MESSAGE"
 fi
 
 # The bar shows the focused workspace's layout, and the dock shows on floating ones.

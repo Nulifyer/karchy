@@ -2,7 +2,7 @@
 
 One line each. The full text (reason, specification, evidence, the user's words) is in `reference/decisions.md`; `grep '| D-217 '` there finds one. "see" names later decisions that change or extend a line, so read those too. `docs/components.md`, `docs/keybindings.md` and `docs/menu.md` are binding as well.
 
-A new decision takes the next free D-number (after D-385) and one line here with its reason, `(rejected: …)` where something was, and lasting evidence. Its specification goes to the docs that own the area, not here.
+A new decision takes the next free D-number (after D-386) and one line here with its reason, `(rejected: …)` where something was, and lasting evidence. Its specification goes to the docs that own the area, not here.
 
 ## Binding decisions
 
@@ -351,6 +351,7 @@ A new decision takes the next free D-number (after D-385) and one line here with
 - D-383: The Updates window and `karchy update` list an update the same way, and every way to an update opens the window
 - D-384: `tools/vm` keeps its test VMs in `~/VMs`, where the VMs window and panel show them
 - D-385: Files' search box reads words, patterns and paths, ranks best match first, and looks in cache folders last
+- D-386: A toast answers what the person just did, a notification tells them what they didn't know; Caps Lock and Num Lock show a toast, Caps Lock also a bar icon (amends D-112)
 
 ## Open decisions
 

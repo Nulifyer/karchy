@@ -22,4 +22,4 @@ if ! karchy-settings-datetime timezone "$timezone" >/dev/null; then
   karchy-notification-send -g timezone "$(karchy-i18n timezone.failed "$timezone")"
   exit 1
 fi
-karchy-notification-send -g timezone "$(karchy-i18n timezone.changed "$timezone")"
+karchy-toast -g timezone "$(karchy-i18n timezone.changed "$timezone")"

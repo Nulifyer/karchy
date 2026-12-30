@@ -4,17 +4,6 @@
 # karchy:args=[dwindle|scrolling|floating]
 # karchy:examples=karchy hyprland workspace layout default | karchy hyprland workspace layout default scrolling
 
-# Layout changes replace one notification instead of stacking a new one for
-# each press, so cycling through the layouts leaves a single, current one.
-notify_layout() {
-  local state="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/workspace-layout-notification"
-  local last id
-  [[ -r $state ]] && read -r last <"$state"
-  if id=$(karchy-notification-send -p -r "${last:-0}" -g look.layout "$1") && [[ $id =~ ^[0-9]+$ ]]; then
-    mkdir -p "$(dirname "$state")" && printf '%s\n' "$id" >"$state"
-  fi
-}
-
 MODES_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/workspace-layouts"
 DEFAULT_FILE="$MODES_DIR/default.lua"
 
@@ -55,4 +44,4 @@ printf 'o.workspace_mode({ default = "%s" })\n' "$1" >"$DEFAULT_FILE"
 karchy-restart-hyprctl
 karchy-shell -q karchy.workspaces refresh
 karchy-shell -q karchy.dock refresh
-notify_layout "$MESSAGE"
+karchy-toast -g look.layout "$MESSAGE"

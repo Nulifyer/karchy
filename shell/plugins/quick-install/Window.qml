@@ -274,6 +274,9 @@ Item {
     else root.refresh()
   }
 
+  // Whether the window is up to show a result (karchy-quick-install's window_open).
+  function isOpen() { return root.opened }
+
   function takeStatus(text, terminalEnded) {
     var data = Model.parse(text, null)
     root.statusFailed = !data

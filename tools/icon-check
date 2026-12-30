@@ -25,7 +25,8 @@ This fails on:
     passwordCharacter holds a PasswordDots, and nothing else uses the dot's
     name
   - an icon name used in code that the map doesn't have: Icons.glyph("x"),
-    "iconName": "x", karchy-icon x and karchy-notification-send -g x
+    "iconName": "x", karchy-icon x, karchy-notification-send -g x and
+    karchy-toast -g x
   - a symbol written as a character in the shell's QML and JS (shell/,
     addons/), outside comments: an arrow, a geometric shape, a technical or
     miscellaneous symbol, a dingbat, a braille pattern, a box or block
@@ -104,7 +105,7 @@ USES = [
     re.compile(r""""iconName"\s*:\s*"([^"]*)\""""),
     re.compile(r"""\biconName\s*:\s*["']([^"']+)["']"""),
     re.compile(r"""karchy-icon\s+["']?([a-z][a-z0-9.-]*)"""),
-    re.compile(r"""karchy-notification-send\b[^\n]*?\s(?:-g|--glyph)[ =]["']?([a-z][a-z0-9.-]*)"""),
+    re.compile(r"""karchy-(?:notification-send|toast)\b[^\n]*?\s(?:-g|--glyph)[ =]["']?([a-z][a-z0-9.-]*)"""),
 ]
 
 

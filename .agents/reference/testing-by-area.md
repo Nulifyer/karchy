@@ -49,6 +49,7 @@ bun tests/vms-model.js "$PWD"      # the Virtual machines panel and window: the 
 bun tests/task-manager-model.js "$PWD"   # Task manager (D-351): how figures are written, the cell tint, the verdict line (memory and disk pressure only, with its hysteresis), the End task timeline with a given clock, device facts, and that Model.js's English matches the catalog
 tests/hw-nvidia-stale.sh           # karchy-hw-nvidia-stale from stand-in files: the loaded NVIDIA module against the libraries on disk; in CI
 tests/reminder.sh                  # karchy-reminder against stand-in systemd-run, systemctl and busctl: a reminder, its Snooze 5 min, a quiet snooze, one Snooze pressed twice, list and cancel; in CI
+tests/notification-kinds.sh        # toast or notification (D-386): no low-urgency notification of karchy's own in the commands, the shell or the Hyprland config; karchy-toast hands icon and words on whole, takes one line only and never fails its caller
 tests/notification-send.sh         # karchy-notification-send and karchy-notifications-wait from outside the session, against stand-in busctl and gdbus: the bus found from the runtime folder, an empty address taken away, a given one kept
 python3 tests/steam-proton.py      # karchy-steam-proton in a temporary HOME: Proton-CachyOS made Steam's default before Steam's first start, over Valve's Proton but not over another tool the person chose, waited for while Steam runs, dropped after its removal; in CI
 KARCHY_PATH=$PWD bin/karchy commands --check   # every command has its metadata and file; in CI

@@ -53,6 +53,8 @@ function snapshot(n, key, urgencyEnum) {
     execArgv: argv ? JSON.stringify(argv) : "",
     execActions: actions ? JSON.stringify(actions) : "",
     glyph: hints["karchy-glyph"],
+    // Karchy's own that Do not disturb lets through (Delivery.bypassesQuiet).
+    priority: hints["karchy-priority"] === true,
     transient: hints["transient"] === true || hints["transient"] === 1,
     // "Stays until its sender takes it back": the panel lists it as ongoing.
     resident: n.resident === true || hints["resident"] === true || hints["resident"] === 1,
@@ -76,7 +78,7 @@ function snapshot(n, key, urgencyEnum) {
 }
 
 // The fields an in-place update (replaces_id) must write through to the row.
-var ROLES = ["originalId", "senderPid", "execArgv", "execActions", "glyph", "transient", "resident", "app", "appIcon", "summary", "body", "rawBody", "bodyRich",
+var ROLES = ["originalId", "senderPid", "execArgv", "execActions", "glyph", "priority", "transient", "resident", "app", "appIcon", "summary", "body", "rawBody", "bodyRich",
              "bodyLine", "source", "groupKey", "image", "urgency",
              "expireTimeout", "duration", "ts",
              "code", "codes", "link"]
@@ -92,7 +94,7 @@ function applyTo(model, index, row) {
 // The same message from the same sender under a new id. A web app open in
 // several tabs (HEY, Gmail, Calendar) fires one notification per tab for a
 // single reminder, all in the same moment: that is one card, not a stack of
-// identical ones. The click target counts, as every screenshot toast shares
+// identical ones. The click target counts, as every screenshot's card shares
 // its text but opens a different file. The image does not: Chromium hands each
 // copy its own temporary file. Past the window, the same words are a second
 // message ("ok", an hour later), not a copy.
@@ -114,7 +116,7 @@ var RESTORE_GRACE = 20000
 // from the first row it sees and silently drops keys that row lacked, so every
 // row goes through normalise() and carries every field.
 var SHAPE = {
-  key: "", originalId: 0, senderPid: 0, execArgv: "", execActions: "", glyph: "", transient: false, resident: false, app: "", appIcon: "", summary: "", body: "",
+  key: "", originalId: 0, senderPid: 0, execArgv: "", execActions: "", glyph: "", priority: false, transient: false, resident: false, app: "", appIcon: "", summary: "", body: "",
   bodyRich: "", bodyLine: "", rawBody: "", source: "", groupKey: "", image: "",
   code: "", codes: "", link: "",
   urgency: 1, expireTimeout: 0, duration: 0, ts: 0,

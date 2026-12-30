@@ -1,0 +1,36 @@
+#!/bin/bash
+
+# karchy:summary=Show a short message at the bottom of the screen for a moment
+# karchy:args=[-g <icon>] <message>
+# karchy:examples=karchy toast "Path copied" -g copy
+
+# A toast answers something the person just did, in one line; a notification
+# (karchy-notification-send) tells them something they didn't know, or that
+# they may want to find later (docs/architecture.md, Toasts and notifications).
+# A toast is never kept and shows during Do not disturb. No shell to show it
+# is not the caller's failure.
+
+usage() {
+  echo "Usage: karchy-toast [-g <icon>] <message>" >&2
+}
+
+icon=info
+message=""
+while (($#)); do
+  case $1 in
+    -g)
+      (($# > 1)) || { usage; exit 1; }
+      icon=$2
+      shift 2
+      ;;
+    -h | --help) usage 2>&1; exit 0 ;;
+    *)
+      [[ -z $message ]] || { usage; exit 1; }
+      message=$1
+      shift
+      ;;
+  esac
+done
+[[ -n $message ]] || { usage; exit 1; }
+
+karchy-osd -i "$icon" -m "$message" >/dev/null 2>&1 || true

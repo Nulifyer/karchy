@@ -43,6 +43,8 @@ cat >"$fakes/karchy-i18n" <<'EOF'
 echo "$*"
 EOF
 printf '#!/bin/bash\n' >"$fakes/karchy-shell"
+printf '#!/bin/bash\necho "$*" >>%q\n' "$log/toasts" >"$fakes/karchy-osd"
+ln -s "$root/bin/karchy-toast" "$fakes/karchy-toast"
 printf '#!/bin/bash\necho G\n' >"$fakes/karchy-icon"
 ln -s "$root/bin/karchy-notification-send" "$fakes/karchy-notification-send"
 ln -s "$root/bin/karchy-reminder" "$fakes/karchy-reminder"
@@ -57,7 +59,7 @@ sent() {
   local summary=${a[11]} body=${a[12]} hints="" i
   for ((i = 15; i < ${#a[@]} - 1; i += 3)); do
     case ${a[i]} in
-    karchy-actions | karchy-exec-argv) hints+=" ${a[i]}=${a[i + 2]}" ;;
+    karchy-actions | karchy-exec-argv | karchy-priority) hints+=" ${a[i]}=${a[i + 2]}" ;;
     esac
   done
   echo "$summary|$body|${hints# }"
@@ -67,7 +69,7 @@ calls() { local n=0 f; for f in "$log/$1".*; do [[ -e $f ]] && n=$((n + 1)); don
 reset() { rm -f "${log:?}"/*; rm -rf "$tmp/run/karchy-reminders"; }
 
 # A reminder with words: one timer for 30 minutes, the words kept beside it,
-# and a confirmation.
+# and a toast.
 reset
 karchy-reminder 30 "Check the oven"
 mapfile -t run < <(args "$log/systemd-run.0")
@@ -75,8 +77,8 @@ check "the timer runs for 30 minutes" "${run[3]}" "--on-active=30m"
 check "the unit is named by its minutes" "$([[ ${run[4]} =~ ^--unit=karchy-reminder-30m-[0-9]+-[0-9]+$ ]] && echo yes)" "yes"
 unit=${run[4]#--unit=}
 check "the words are kept beside it" "$(cat "$tmp/run/karchy-reminders/$unit.message")" "Check the oven"
-check "it says it is set" "$(sent "$log/busctl.0")" \
-  "reminder.customInMinutes Check the oven 30|reminder.willRemindAt $(date -d '+30 minutes' +%H:%M)|karchy-exec-argv=[\"karchy-reminder\",\"-i\"]"
+check "a toast says it is set" "$(cat "$log/toasts")" "-i reminder -m reminder.customInMinutes Check the oven 30"
+check "and no notification does" "$(calls busctl)" "0"
 
 # When it fires: the words, with Snooze 5 min. A click on the card only
 # closes it (no click command), and the button runs `karchy-reminder snooze`
@@ -84,7 +86,7 @@ check "it says it is set" "$(sent "$log/busctl.0")" \
 reset
 bash -c "${run[7]}" "${run[@]:8}"
 check "the fired reminder has Snooze and no click command" "$(sent "$log/busctl.0")" \
-  'reminder.title|Check the oven|karchy-actions=[{"label":"reminder.snooze 5","argv":["karchy-reminder","snooze","Check the oven"]}]'
+  'reminder.title|Check the oven|karchy-priority=true karchy-actions=[{"label":"reminder.snooze 5","argv":["karchy-reminder","snooze","Check the oven"]}]'
 
 # Snooze: the same words in 5 minutes, saying nothing.
 reset
@@ -93,10 +95,10 @@ mapfile -t run < <(args "$log/systemd-run.0")
 check "a snooze runs for 5 minutes" "${run[3]}" "--on-active=5m"
 snoozed=${run[4]#--unit=}
 check "a snooze keeps the words" "$(cat "$tmp/run/karchy-reminders/$snoozed.message")" "Check the oven"
-check "a snooze says nothing" "$(calls busctl)" "0"
+check "a snooze says nothing" "$(calls busctl)$(cat "$log/toasts" 2>/dev/null)" "0"
 bash -c "${run[7]}" "${run[@]:8}"
 check "a snoozed reminder can be snoozed again" "$(sent "$log/busctl.0")" \
-  'reminder.title|Check the oven|karchy-actions=[{"label":"reminder.snooze 5","argv":["karchy-reminder","snooze","Check the oven"]}]'
+  'reminder.title|Check the oven|karchy-priority=true karchy-actions=[{"label":"reminder.snooze 5","argv":["karchy-reminder","snooze","Check the oven"]}]'
 
 # Words that read like options stay words.
 reset
@@ -110,7 +112,7 @@ first=$(args "$log/systemd-run.0" | sed -n 5p)
 printf '%s.timer\t300\n' "${first#--unit=}" >"$log/timers"
 karchy-reminder snooze "Tea"
 check "a second Snooze within a minute sets nothing" "$(calls systemd-run)" "1"
-check "and says nothing" "$(calls busctl)" "0"
+check "and says nothing" "$(calls busctl)$(cat "$log/toasts" 2>/dev/null)" "0"
 
 # Listed with the others, by its words and new time, and cancelled as they are.
 reset

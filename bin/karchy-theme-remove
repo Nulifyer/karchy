@@ -50,5 +50,4 @@ fi
 
 # Now remove the theme directory for THEME_NAME
 rm -rf "$THEME_PATH"
-karchy-notification-send -g look.theme "$(karchy-i18n theme.removed)" "$THEME_NAME" || true
 say themeRemove.removed "$THEME_NAME"
