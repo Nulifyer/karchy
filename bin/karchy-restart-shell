@@ -76,7 +76,7 @@ notifications_ready() {
 
 # Core IPC can answer before the notification plugin has registered its bus
 # name. Restore an existing notification service before update hooks or setup
-# invitations send their one-time toasts; a disabled service need not appear.
+# invitations send their one-time notifications; a disabled service need not appear.
 notifications_were_running=0
 if notifications_ready; then
   notifications_were_running=1
@@ -165,7 +165,7 @@ if (( relock )) && ! relock_session; then
 fi
 
 # Core IPC answers before the notification plugin has registered its bus
-# name, so wait for it separately before one-time toasts are sent.
+# name, so wait for it separately before one-time notifications are sent.
 if (( notifications_were_running )); then
   notifications_restored=0
   for (( attempt = 0; attempt < 20; attempt++ )); do
@@ -181,10 +181,10 @@ if (( notifications_were_running )); then
   fi
 fi
 
-# Invitation toasts (like Voxtype/fingerprint setup) die with the old
+# Invitation notifications (like Voxtype/fingerprint setup) die with the old
 # shell, and their notify-send waiters hang forever: the dying server
 # never emits NotificationClosed. A still-running karchy-*-invitation
-# unit is therefore an unanswered invitation — re-run it so its toast
+# unit is therefore an unanswered invitation — re-run it so its card
 # reappears on the new shell. Answered invitations have already exited
 # and been collected, so the glob no longer matches them.
 systemctl --user try-restart 'karchy-*-invitation.service' 2>/dev/null || true

@@ -347,7 +347,7 @@ assert.deepStrictEqual(Ic.candidates(sent({ app: "notify-send", appIcon: "dialog
   // place a badge is drawn hands it the library.
   assert.ok(/firstOf\(want\.themed, function\(name\) \{ return badge\.entryIcon\(name\) \}\)/.test(badgeSrc))
   const read = (f) => fs.readFileSync(root + "/shell/plugins/notifications/" + f, "utf8")
-  assert.ok(/library: card\.scene && card\.scene\.shell \? card\.scene\.shell\.appLibrary \|\| null : null/.test(read("Toast.qml")))
+  assert.ok(/library: card\.scene && card\.scene\.shell \? card\.scene\.shell\.appLibrary \|\| null : null/.test(read("NotificationCard.qml")))
   assert.ok(/library: row\.library/.test(read("NotificationRow.qml")) && /library: head\.library/.test(read("GroupHead.qml")))
   assert.strictEqual(read("PanelView.qml").split("library: root.appLibrary").length - 1, 2, "the panel's rows and group heads")
 }
@@ -393,7 +393,7 @@ function serviceWith(scope, ...names) {
   s.keyboardMode = true
   assert.strictEqual(s.showActions(true, true, false), false, "the keyboard's card, wherever the pointer is")
   assert.strictEqual(s.showActions(false, true, true), true)
-  const card = fs.readFileSync(root + "/shell/plugins/notifications/Toast.qml", "utf8")
+  const card = fs.readFileSync(root + "/shell/plugins/notifications/NotificationCard.qml", "utf8")
   assert.ok(/readonly property bool shown: card\.allDeeds\.length > 0 && card\.showActions\n/.test(card), "the card draws them when the deck says")
   assert.ok(/showActions: service\.showActions\(place\.front, expanded, hovered\)/.test(serviceSrc), "and the deck says")
 }
@@ -404,7 +404,7 @@ function serviceWith(scope, ...names) {
   const rows = [{ key: "gone" }, { key: "newest" }, { key: "older" }]
   const pressed = []
   const s = serviceWith({
-    toasts: { get count() { return rows.length }, get: (i) => rows[i] },
+    cards: { get count() { return rows.length }, get: (i) => rows[i] },
     leaving: { gone: "dismissed" },
     runDeed: (key, index) => { pressed.push(key + ":" + index); return index === 0 },
   }, "newestLive")

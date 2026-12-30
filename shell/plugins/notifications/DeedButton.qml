@@ -10,20 +10,20 @@ Item {
   id: button
 
   property var deed: ({})
-  // Not "card": the toast's id is `card`, so a property of that name would
+  // Not "card": the owner's id is `card`, so a property of that name would
   // bind to itself and stay null.
-  property var toast: null
+  property var owner: null
   property string hint: ""              // the number key, in keyboard mode
   property real rule: 1
   property color ruleColor: "transparent"
   property bool leftRule: false
 
   // Matched on the value: a card with two codes has two Copy buttons.
-  readonly property bool taken: toast && deed.kind === "code" && toast.copiedCode === String(deed.value)
+  readonly property bool taken: owner && deed.kind === "code" && owner.copiedCode === String(deed.value)
 
   // The deck's hover region sits above every card, so hover is worked out
   // from the pointer position the deck hands down.
-  readonly property bool hot: toast ? toast.pointerOver(button) : false
+  readonly property bool hot: owner ? owner.pointerOver(button) : false
 
   // A tick rather than a past-tense verb, so the width does not change.
   readonly property string labelText: taken ? Icons.glyph("ui.check") : String(deed.label || "")
@@ -84,6 +84,6 @@ Item {
   MouseArea {
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor
-    onClicked: button.toast.doDeed(button.deed)
+    onClicked: button.owner.doDeed(button.deed)
   }
 }

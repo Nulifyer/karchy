@@ -376,7 +376,7 @@ QtObject {
   //
   // Durations in ms; pass them through Style.duration() so reduced motion
   // turns them off. fast: hover and color changes. base: opening, morphing,
-  // moving. slow: a toast sliding in, a progress fill.
+  // moving. slow: a notification sliding in, a progress fill.
   readonly property QtObject motion: QtObject {
     readonly property int fast: 120
     readonly property int base: 200

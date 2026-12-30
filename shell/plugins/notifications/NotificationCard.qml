@@ -89,7 +89,7 @@ Item {
   readonly property bool hasBody: String(row.body || "").length > 0
   readonly property bool redacted: Store.redacted(row)
   // Who it is from, as the panel names it: the site for a browser's, else
-  // the app. Karchy's own toasts and bare notify-send calls name nobody.
+  // the app. Karchy's own and bare notify-send calls name nobody.
   readonly property var from: PanelModel.groupOf(row)
   readonly property bool named: !from.system
   // A summary that opens with its own glyph already has its mark.
@@ -319,7 +319,7 @@ Item {
 
         // The app's badge (AppBadge has what it draws), for an app's
         // notification and for one of karchy's own that asked for a glyph and
-        // has text under its title. A one-line toast keeps its glyph at text
+        // has text under its title. A one-line card keeps its glyph at text
         // size beside the line; one with no app and no glyph has no mark, nor
         // one whose title opens with a glyph of its own.
         Item {
@@ -479,7 +479,7 @@ Item {
           // The end of the card's first line, whichever that is: when it
           // arrived (a card with no app to name that has stayed a while; an
           // app's says it beside its name), then the close button, always
-          // there: a toast that covers something can be put away without
+          // there: a card that covers something can be put away without
           // first finding out that hovering shows how.
           Row {
             id: rightSide
@@ -654,7 +654,7 @@ Item {
             // sits on the right in a right-to-left language.
             readonly property real start: Math.round(slot * deedRow.width / perLine)
             deed: modelData
-            toast: card
+            owner: card
             hint: card.selected && index < 9 ? String(index + 1) : ""
             rule: deedArea.rule
             ruleColor: deedArea.ruleColor

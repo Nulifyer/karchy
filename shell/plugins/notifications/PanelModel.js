@@ -18,9 +18,9 @@ function appLabel(app) {
   return APP_LABELS[name.toLowerCase()] || name
 }
 
-// Who it is from, as the toast decides it (Markup.regroup): the site for a
+// Who it is from, as the card decides it (Markup.regroup): the site for a
 // browser's notification, otherwise the app. `id` is the key a per-app rule
-// is kept under; Karchy's own toasts and bare notify-send have no app to
+// is kept under; Karchy's own and bare notify-send have no app to
 // name or set a rule for.
 function groupOf(entry) {
   var key = String((entry && entry.groupKey) || "")

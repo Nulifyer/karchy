@@ -357,7 +357,7 @@ Item {
   // chosen for them (D-296), and what they say matters more than a module's
   // name (D-197).
   readonly property var notifications: shell && shell.serviceFor ? shell.serviceFor("karchy.notifications") : null
-  function tooltipUnderToasts(target, window, tooltipWidth) {
+  function tooltipUnderCards(target, window, tooltipWidth) {
     if (!notifications || !target || !window || !window.screen) return false
     if (root.position !== String(notifications.deckEdge || "top")) return false
     var reach = notifications.deckReach(String(window.screen.name))
@@ -579,7 +579,7 @@ Item {
   // How far the bar reaches into each screen, by screen name: its thickness
   // (barSize, or more where a notch floor raises a top bar) plus, floating,
   // the gap to the screen edge, as the strip is drawn at this moment. Panels,
-  // toasts and plugins clear the bar by it, so they move with the strip when
+  // notifications and plugins clear the bar by it, so they move with the strip when
   // it docks or floats; barSize stays the size the widgets are drawn at.
   readonly property var screenBarSizes: {
     var sizes = ({})
@@ -1676,7 +1676,7 @@ Item {
     // Floating, the strip stands off the screen edge and its two ends by the
     // float margin, with rounded corners; docked, it fills the edge as it
     // always did. The change slides the strip into place, and the panels,
-    // toasts and plugins that clear it follow through the footprint.
+    // notifications and plugins that clear it follow through the footprint.
     readonly property bool docked: root.dockedFor(screen)
     property real floatProgress: docked ? 0 : 1
     Behavior on floatProgress {
@@ -1873,7 +1873,7 @@ Item {
       id: tooltipWindow
 
       visible: root.tooltipShown && root.tooltipTarget !== null && root.tooltipText !== "" && root.targetBelongsToWindow(root.tooltipTarget, barWindow)
-        && !root.tooltipUnderToasts(root.tooltipTarget, barWindow, implicitWidth)
+        && !root.tooltipUnderCards(root.tooltipTarget, barWindow, implicitWidth)
       color: "transparent"
       implicitWidth: Math.ceil(tooltipBubble.implicitWidth)
       implicitHeight: Math.ceil(tooltipBubble.implicitHeight)

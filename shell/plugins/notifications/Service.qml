@@ -53,7 +53,7 @@ Item {
   // alone.
   // A tooltip there would draw over them (a popup is above every layer).
   function deckReach(name) {
-    if (toasts.count === 0 || !showsOn(name)) return 0
+    if (cards.count === 0 || !showsOn(name)) return 0
     return (layout.width || notificationWidth) + marginsFor(name)[deckSide]
   }
 
@@ -127,7 +127,7 @@ Item {
   // from.
   readonly property int notificationWidth: Style.spacing.panelWidth
   // A bar panel open on the deck's display may cover the cards: their time
-  // waits until it closes, so a toast doesn't run out unseen behind it.
+  // waits until it closes, so a card doesn't run out unseen behind it.
   readonly property bool panelOverDeck: {
     if (!barRef || !barRef.activePopout) return false
     var card = barRef.popoutCard
@@ -228,7 +228,7 @@ Item {
   property int keySeed: 0
 
   ListModel {
-    id: toasts
+    id: cards
     onCountChanged: {
       if (service.keyboardMode) Qt.callLater(function() { service.keepSelection(0) })
     }
@@ -265,7 +265,7 @@ Item {
     interval: 20000
     repeat: true
     triggeredOnStart: true
-    running: toasts.count > 0
+    running: cards.count > 0
     onTriggered: service.nowTick = Date.now()
   }
 
@@ -376,7 +376,7 @@ Item {
     if (at < 0) return false
     keyboardKey = key
     hoverKey = key
-    pointerEntered(Layout.groupKeyFor(toasts.get(at)))
+    pointerEntered(Layout.groupKeyFor(cards.get(at)))
     return true
   }
 
@@ -418,7 +418,7 @@ Item {
   function reachable(key) {
     var at = rowIndexFor(key)
     if (at < 0) return false
-    var place = layoutWith(true, Layout.groupKeyFor(toasts.get(at))).placements[key]
+    var place = layoutWith(true, Layout.groupKeyFor(cards.get(at))).placements[key]
     if (!place || place.hidden) return false
     var screen = null
     for (var s = 0; s < Quickshell.screens.length; s++)
@@ -453,7 +453,7 @@ Item {
   // numbers in the same order.
   function deedsFor(key) {
     var at = rowIndexFor(key)
-    return at < 0 ? [] : Delivery.deeds(toasts.get(at), actionsOf(key, refsRevision))
+    return at < 0 ? [] : Delivery.deeds(cards.get(at), actionsOf(key, refsRevision))
   }
 
   function runDeed(key, index) {
@@ -481,7 +481,7 @@ Item {
       activate(selected)
     } else if (key === Qt.Key_Delete || key === Qt.Key_Backspace) {
       var at = keyboardOrder().indexOf(selected)
-      closeToast(selected, "dismissed")
+      closeCard(selected, "dismissed")
       keepSelection(at)
     } else if (/^[1-9]$/.test(text)) {
       if (Number(text) <= deedsFor(selected).length) {
@@ -644,8 +644,8 @@ Item {
   // it moves.
   function layoutWith(isExpanded, deckKey) {
     var rows = []
-    for (var i = 0; i < toasts.count; i++) {
-      var row = toasts.get(i)
+    for (var i = 0; i < cards.count; i++) {
+      var row = cards.get(i)
       if (!leaving[row.key]) rows.push(row)   // a card on its way out takes no space
     }
     return Layout.compute(rows, {
@@ -682,8 +682,8 @@ Item {
   }
 
   function rowIndexFor(key) {
-    for (var i = 0; i < toasts.count; i++)
-      if (toasts.get(i).key === key) return i
+    for (var i = 0; i < cards.count; i++)
+      if (cards.get(i).key === key) return i
     return -1
   }
 
@@ -703,7 +703,7 @@ Item {
     for (var key in liveKeys) {
       if (leaving[key]) continue
       var at = rowIndexFor(key)
-      var shown = liveKeys[key].row || (at >= 0 ? toasts.get(at) : null)
+      var shown = liveKeys[key].row || (at >= 0 ? cards.get(at) : null)
       if (Store.isDuplicate(row, shown) && JSON.stringify(actionsOf(key)) === buttons) return key
     }
     return ""
@@ -718,7 +718,7 @@ Item {
     // repeats, and the copy it supersedes is closed at its sender.
     var key = known || keyForDuplicate(row, notification) || nextKey()
     row.key = key
-    // An unnamed sender's toast is grouped by its own key, known only now.
+    // An unnamed sender's card is grouped by its own key, known only now.
     row.groupKey = Markup.regroup(row)
 
     if (!reserveLive(key)) {
@@ -859,13 +859,13 @@ Item {
         // A sender replacing a card on its way out gives it a fresh life:
         // it comes back, rather than leaving with the new words on it.
         if (service.leaving[key]) service.unmarkLeaving(key)
-        Store.applyTo(toasts, at, row)      // an update, in place
+        Store.applyTo(cards, at, row)      // an update, in place
         service.retarget(snap, deckNow)
       } else {
         // Before the insert: the delegate measures itself while it is built.
         service.fresh[key] = true
         service.arriving = key
-        toasts.insert(0, row)
+        cards.insert(0, row)
         service.arriving = ""
         // It drops in from just above where it lands, from under the bar for
         // the top card, and fades in on the way. At the width it measured as
@@ -905,10 +905,10 @@ Item {
   // handler that dismissed it would destroy that delegate mid-call.
   property var leaving: ({})
 
-  function closeToast(key, reason, instant) { closeToasts([key], reason, instant) }
+  function closeCard(key, reason, instant) { closeCards([key], reason, instant) }
 
   // One move, or one jump, for the lot, however many cards leave together.
-  function closeToasts(keys, reason, instant) {
+  function closeCards(keys, reason, instant) {
     var next = {}, marked = false
     for (var k in leaving) next[k] = leaving[k]
     for (var i = 0; i < keys.length; i++) {
@@ -932,7 +932,7 @@ Item {
     }
     var snap = snapshot(), deckNow = deckHeight
     var staying = 0
-    for (var r = 0; r < toasts.count; r++) if (!next[toasts.get(r).key]) staying++
+    for (var r = 0; r < cards.count; r++) if (!next[cards.get(r).key]) staying++
     var gone = {}
     for (var d in departures) gone[d] = departures[d]
     for (var j = 0; j < keys.length; j++) {
@@ -992,7 +992,7 @@ Item {
     var live = Store.liveEntry(liveEntries, key)
     if (reason === "expired" && refs[key] && live && Delivery.waits(live, reason)) parked[key] = true
     else release(key, reason)
-    if (at >= 0) toasts.remove(at)
+    if (at >= 0) cards.remove(at)
     delete heights[key]
     delete widths[key]
     delete fresh[key]
@@ -1001,18 +1001,18 @@ Item {
     layoutRevision += 1
   }
 
-  // Over a snapshot of the keys, never over the model's count: closeToast marks
+  // Over a snapshot of the keys, never over the model's count: closeCard marks
   // a row leaving rather than removing it, so a count loop never progresses.
   function clearAll(reason, instant) {
     var keys = Object.keys(liveKeys)
-    closeToasts(keys, reason, instant)
+    closeCards(keys, reason, instant)
     return keys.length
   }
 
   // The newest card still on screen, past any on their way out.
   function newestLive() {
-    for (var i = 0; i < toasts.count; i++) {
-      var key = String(toasts.get(i).key)
+    for (var i = 0; i < cards.count; i++) {
+      var key = String(cards.get(i).key)
       if (!leaving[key]) return key
     }
     return ""
@@ -1021,7 +1021,7 @@ Item {
   function dismissNewest(instant) {
     var key = newestLive()
     if (!key) return false
-    closeToast(key, "dismissed", instant)
+    closeCard(key, "dismissed", instant)
     return true
   }
 
@@ -1036,7 +1036,7 @@ Item {
     if (deeds + (click ? 1 : 0) > 1) startKeyboard(key)
     else if (click) activate(key, true)
     else if (deeds) runDeed(key, 0)
-    else closeToast(key, "dismissed", true)
+    else closeCard(key, "dismissed", true)
     return true
   }
 
@@ -1046,7 +1046,7 @@ Item {
   function clickable(key) {
     var at = rowIndexFor(key)
     if (at < 0) return false
-    var row = toasts.get(at)
+    var row = cards.get(at)
     if (Security.parseExecArgv(row.execArgv)) return true
     var ref = refs[key]
     var actions = (ref && ref.actions) || []
@@ -1081,16 +1081,16 @@ Item {
   function invokeAction(key, identifier) {
     if (typeof identifier !== "string" || identifier.length > Security.MAX_ACTION_ID) return
     invokeSenderAction(key, identifier)
-    closeToast(key, "activated")
+    closeCard(key, "activated")
   }
 
   // An --action button: its argv runs like the click command does.
   function runExecAction(key, index) {
     var at = rowIndexFor(key)
-    var actions = Security.parseExecActions(at >= 0 ? toasts.get(at).execActions : "")
+    var actions = Security.parseExecActions(at >= 0 ? cards.get(at).execActions : "")
     if (!actions || index < 0 || index >= actions.length) return
     Util.execArgv(actions[index].argv)
-    closeToast(key, "activated")
+    closeCard(key, "activated")
   }
 
   function invokeSenderAction(key, identifier) {
@@ -1243,19 +1243,19 @@ Item {
   // action, then its window, then its site.
   function activate(key, instant) {
     var at = rowIndexFor(key)
-    var row = at >= 0 ? toasts.get(at) : null
+    var row = at >= 0 ? cards.get(at) : null
     var argv = Security.parseExecArgv(row ? row.execArgv : "")
     if (argv) {
       // Detached through bash positional parameters, never a shell string, and
-      // outliving the shell, which installer toasts restart on their first act.
+      // outliving the shell, which installer cards restart on their first act.
       Util.execArgv(argv)
-      closeToast(key, "activated", instant)
+      closeCard(key, "activated", instant)
       return
     }
 
     var handled = invokeSenderAction(key, "default")
     if (!handled && row) openSource(row)
-    closeToast(key, "activated", instant)
+    closeCard(key, "activated", instant)
   }
 
   // Where a notification came from, with no sender left to ask: its window,
@@ -1492,7 +1492,7 @@ Item {
 
   function copyCode(value, key) {
     var at = rowIndexFor(String(key || ""))
-    var codes = at >= 0 ? String(toasts.get(at).codes) : ""
+    var codes = at >= 0 ? String(cards.get(at).codes) : ""
     if (at < 0 || codes.split(" ").indexOf(String(value)) < 0) return
     copySecret(value)
     // A copied code finishes its card unless it carried several, a moment
@@ -1509,7 +1509,7 @@ Item {
     onTriggered: {
       var pending = keys
       keys = []
-      for (var i = 0; i < pending.length; i++) service.closeToast(pending[i], "activated")
+      for (var i = 0; i < pending.length; i++) service.closeCard(pending[i], "activated")
     }
   }
 
@@ -1830,7 +1830,7 @@ Item {
     var still = replayed.filter(function(key) { return !!service.liveKeys[key] && !service.leaving[key] })
     replayed = []
     if (still.length > 0) {
-      closeToasts(still, "dismissed")
+      closeCards(still, "dismissed")
       return
     }
     var rows = currentHistory().slice(0, replayCount)
@@ -1925,10 +1925,10 @@ Item {
       if (!service.liveLoaded || !service.historyLoaded)
         service.dismissedEarly = service.dismissedEarly.concat([needle])
       var keys = []
-      for (var i = 0; i < toasts.count; i++)
-        if (String(toasts.get(i).summary || "").indexOf(needle) !== -1)
-          keys.push(String(toasts.get(i).key))
-      service.closeToasts(keys, "dismissed")
+      for (var i = 0; i < cards.count; i++)
+        if (String(cards.get(i).summary || "").indexOf(needle) !== -1)
+          keys.push(String(cards.get(i).key))
+      service.closeCards(keys, "dismissed")
       var before = service.historyEntries
       service.setHistory(Store.patchHistory(before, function(entry) {
         return entry.waiting && !service.isOngoing(entry) && String(entry.summary || "").indexOf(needle) !== -1
@@ -1954,7 +1954,7 @@ Item {
       return found ? "ok" : "none"
     }
 
-    function count(): string { return String(toasts.count) }
+    function count(): string { return String(cards.count) }
 
     // Open the deck as hovering would, or close it again. A headless session
     // has no pointer.
@@ -1963,8 +1963,8 @@ Item {
         service.commit(function() {
           service.expanded = false; service.openDeck = ""; service.hoverKey = ""
         })
-      } else if (toasts.count > 0) {
-        var front = toasts.get(0)
+      } else if (cards.count > 0) {
+        var front = cards.get(0)
         service.pointerEntered(Layout.groupKeyFor(front))
         service.hoverKey = String(front.key)
       } else {
@@ -1976,7 +1976,7 @@ Item {
 
     // What the daemon thinks is true, for scripts to check.
     function probe(): string {
-      return JSON.stringify({ toasts: toasts.count,
+      return JSON.stringify({ cards: cards.count,
         doNotDisturb: service.doNotDisturb, autoQuiet: service.autoQuietOn ? service.autoQuietReason : "",
         corner: service.corner, expanded: service.expanded,
         keyboardMode: service.keyboardMode, keyboardKey: service.keyboardKey,
@@ -2005,7 +2005,7 @@ Item {
       readonly property bool showingNotifications: service.showsOn(String(modelData.name))
       readonly property var margins: service.marginsFor(String(modelData.name))
       readonly property bool stepAside: service.fullscreenOn(String(modelData.name))
-      readonly property bool hasSomethingToShow: showingNotifications && toasts.count > 0
+      readonly property bool hasSomethingToShow: showingNotifications && cards.count > 0
       visible: !stepAside || hasSomethingToShow
       color: "transparent"
 
@@ -2170,9 +2170,9 @@ Item {
           }
 
           Repeater {
-            model: toasts
+            model: cards
 
-            Toast {
+            NotificationCard {
               required property var model
               row: model
               scene: service
@@ -2198,7 +2198,7 @@ Item {
               expanded: service.expanded
                         && service.openDeck === Layout.groupKeyFor(model)
               // Hover opens the body only when there is nothing else to open.
-              sole: toasts.count === 1
+              sole: cards.count === 1
               paused: service.expanded || service.panelOverDeck
 
               drawnHeight: service.at(model.key, "height")
@@ -2213,9 +2213,9 @@ Item {
                 service.noteHeight(model.key, targetHeight)
               }
 
-              onExpired: service.closeToast(model.key, "expired")
+              onExpired: service.closeCard(model.key, "expired")
               onActivated: { service.stopKeyboard(); service.activate(model.key) }
-              onDismissed: { service.stopKeyboard(); service.closeToast(model.key, "dismissed") }
+              onDismissed: { service.stopKeyboard(); service.closeCard(model.key, "dismissed") }
             }
           }
         }

@@ -41,7 +41,7 @@ const L = new Function(fs.readFileSync(dir + "Layout.js", "utf8").replace(/^\.(p
 // ---- where the cards go (Layout.compute)
 const row = (key, app, extra) => Object.assign({ key, groupKey: "app:" + app }, extra || {})
 const sizes = { a1: [160, 56], a2: [380, 97], a3: [380, 80], t1: [196, 38], m1: [380, 80], m2: [160, 56] }
-// Newest first: an app's three (a one-line one in front), a one-line toast of
+// Newest first: an app's three (a one-line one in front), a one-line card of
 // karchy's own, an app's two (a one-line one behind).
 const rows = [row("a1", "signal"), row("a2", "signal"), row("a3", "signal"),
               row("t1", "toast", { groupKey: "toast:t1" }), row("m1", "mail"), row("m2", "mail")]
@@ -222,7 +222,7 @@ has(/function layoutX\(x\) \{ return clipper\.fromLeft \? x : width - x \}/, "x 
 has(/mask: Region \{ id: reachMask \}/, "the pointer's region is the strips")
 has(/var x = clipper\.fromLeft \? left : left \+ deck\.width - strip\.width\n/, "each strip at the deck's side")
 has(/return \(layout\.width \|\| notificationWidth\) \+ marginsFor\(name\)\[deckSide\]/, "the bar's tooltips keep clear of the cards drawn, no further")
-const card = fs.readFileSync(dir + "Toast.qml", "utf8")
+const card = fs.readFileSync(dir + "NotificationCard.qml", "utf8")
 assert.ok(/readonly property real targetWidth: Layout\.cardWidth\(\{\n\s+body: hasBody, deeds: allDeeds\.length > 0, picture: picture\.sent !== "",\n\s+named: named, min: fitMinWidth, max: cardWidth,/.test(card), "the card asks Layout how wide it is")
 assert.ok(/\n  width: drawnWidth\n/.test(card) && /property real drawnWidth: targetWidth\n/.test(card), "and is drawn as wide as the scene says")
 assert.ok(/id: content\n\s+x: card\.hangsLeft \? 0 : parent\.width - width\n\s+width: card\.targetWidth\n/.test(card), "its words are laid out at its own width")

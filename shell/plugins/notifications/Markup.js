@@ -136,8 +136,8 @@ function slug(text) {
 }
 
 // The group key, rebuilt from a row's fields: per site for a browser,
-// otherwise per app. An unnamed sender is no app, so each of its toasts stands
-// alone: first login's keybindings, git and update toasts are three, not a deck.
+// otherwise per app. An unnamed sender is no app, so each of its cards stands
+// alone: first login's keybindings, git and update cards are three, not a deck.
 function regroup(row) {
   var app = String(row.app || "")
   var source = String(row.source || "")

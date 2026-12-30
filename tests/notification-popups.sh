@@ -1,5 +1,5 @@
 #!/bin/bash
-# The popup cards (shell/plugins/notifications/Toast.qml) drawn offscreen by
+# The popup cards (shell/plugins/notifications/NotificationCard.qml) drawn offscreen by
 # tools/shell-render through tools/shell-render.d/NotificationGallery.qml,
 # which prints where each card is. Checks that a one-line card is as wide as
 # its words and every other card as wide as the deck, that the cards keep to

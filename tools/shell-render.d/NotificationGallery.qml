@@ -9,7 +9,7 @@ import "../../shell/plugins/notifications/Delivery.js" as Delivery
 import "../../shell/plugins/notifications/Layout.js" as Layout
 
 // The bell's panel (shell/plugins/notifications/PanelView.qml) and the popup
-// cards (Toast.qml) in a window, since their real places are layer-shell
+// cards (NotificationCard.qml) in a window, since their real places are layer-shell
 // surfaces. A made-up service stands in for Service.qml: it keeps the
 // entries, answers what the panel asks and prints what the panel tells it
 // ("RENDER open", "RENDER deed", "RENDER settings <app>").
@@ -25,7 +25,7 @@ import "../../shell/plugins/notifications/Layout.js" as Layout
 // line, a one-word one, an app's one line, a line too long for one, a
 // sign-in code, a site's with a picture, a long one); "deck" (popup cards
 // as the service stacks them, placed by Layout.js: an app's three shut
-// behind a one-line card, a one-line toast, an app's two behind a wide
+// behind a one-line card, a one-line card of its own, an app's two behind a wide
 // card; `"open": "signal"` or "mail" opens that app's).
 // `"dnd": true` draws Do not disturb on. For the popup scenes `"side":
 // "left"` hangs the cards from the left side and `"rtl": true` lays them
@@ -299,7 +299,7 @@ Item {
 
       Repeater {
         model: root.scene === "toasts" ? root.toastRows : []
-        Toast {
+        NotificationCard {
           required property var modelData
           required property int index
           row: root.popup(modelData, index)
@@ -324,7 +324,7 @@ Item {
 
       Repeater {
         model: stackScene.rows
-        Toast {
+        NotificationCard {
           required property var modelData
           row: modelData
           scene: stackScene

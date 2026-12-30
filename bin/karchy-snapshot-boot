@@ -84,7 +84,7 @@ check() {
   karchy-notifications-wait || exit 0
   read_record
 
-  # A toast shows two lines of this until it is pointed at, so what matters
+  # A card shows two lines of this until it is pointed at, so what matters
   # most comes first.
   local line body
   line=$(snapshot_line)

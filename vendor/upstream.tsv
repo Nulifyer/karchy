@@ -385,7 +385,7 @@ shell/plugins/notifications/Markup.js	shell/plugins/notifications/Markup.js	e59b
 shell/plugins/notifications/Security.js	shell/plugins/notifications/Security.js	303300c804e5c52c87d27b6a9484e351201cb91c
 shell/plugins/notifications/Service.qml	shell/plugins/notifications/Service.qml	cdeff11127b08d87cb5f670f932089bc5add43dc
 shell/plugins/notifications/Store.js	shell/plugins/notifications/Store.js	6741b4bb9a44fb090d9b388188d78df9e396dadf
-shell/plugins/notifications/Toast.qml	shell/plugins/notifications/Toast.qml	025f99d9064fc4e530d55ad3f0a7d0b621ee759c
+shell/plugins/notifications/NotificationCard.qml	shell/plugins/notifications/Toast.qml	025f99d9064fc4e530d55ad3f0a7d0b621ee759c
 shell/plugins/notifications/manifest.json	shell/plugins/notifications/manifest.json	2b0f17528ff69bbf327f1dcda192b09b95935744
 shell/plugins/osd/Osd.qml	shell/plugins/osd/Osd.qml	c80c2e5c4e403f09f0b7efdaca32ecf812f7e570
 shell/plugins/osd/OsdModel.js	shell/plugins/osd/OsdModel.js	80b617a12dbbaccd7109c8ec1d8d670664448919

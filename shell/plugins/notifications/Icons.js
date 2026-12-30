@@ -1,4 +1,4 @@
-// The names a card's icon may go by, best first. Toast.qml looks them up in
+// The names a card's icon may go by, best first. NotificationCard.qml looks them up in
 // the icon theme and the desktop entries, in the shell like
 // the dock does; nothing here touches a file.
 .pragma library
