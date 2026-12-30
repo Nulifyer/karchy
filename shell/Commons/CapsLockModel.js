@@ -1,21 +1,30 @@
-// Whether Caps Lock is on, for the warning under a password field (D-249).
+// Whether Caps Lock and Num Lock are on (Commons/CapsLock.qml).
 // Plain JavaScript, tested by tests/caps-lock.js.
 
-// From `hyprctl devices -j`: the state of the keyboard Hyprland calls main
-// (the one typed on last), else whether any keyboard has it on. null when
+// From `hyprctl devices -j`: { capsLock, numLock } of the keyboard Hyprland calls main
+// (the one typed on last), else whether any keyboard has them on. null when
 // the answer names no keyboard, so the state is left as it was.
 function fromDevices(text) {
   var data
   try { data = JSON.parse(text) } catch (e) { return null }
   var keyboards = data && Array.isArray(data.keyboards) ? data.keyboards : []
   if (keyboards.length === 0) return null
-  var any = false
+  var any = { capsLock: false, numLock: false }
   for (var i = 0; i < keyboards.length; i++) {
     var keyboard = keyboards[i] || {}
-    if (keyboard.main === true) return keyboard.capsLock === true
-    if (keyboard.capsLock === true) any = true
+    if (keyboard.main === true) return { capsLock: keyboard.capsLock === true, numLock: keyboard.numLock === true }
+    if (keyboard.capsLock === true) any.capsLock = true
+    if (keyboard.numLock === true) any.numLock = true
   }
   return any
+}
+
+// What changed between two answers: the toasts to show, in order.
+function changes(before, now) {
+  var out = []
+  if (before && now && before.capsLock !== now.capsLock) out.push({ key: "caps", on: now.capsLock })
+  if (before && now && before.numLock !== now.numLock) out.push({ key: "num", on: now.numLock })
+  return out
 }
 
 // From a typed character: a letter that comes out upper case with no Shift
@@ -32,5 +41,5 @@ function fromTyped(text, shift, shortcut) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { fromDevices: fromDevices, fromTyped: fromTyped }
+  module.exports = { fromDevices: fromDevices, changes: changes, fromTyped: fromTyped }
 }

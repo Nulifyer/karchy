@@ -3,6 +3,12 @@ o.bind_group("Hardware keys")
 o.bind("XF86AudioRaiseVolume", "Volume up", { audio = "raise" }, { locked = true, repeating = true })
 o.bind("XF86AudioLowerVolume", "Volume down", { audio = "lower" }, { locked = true, repeating = true })
 o.bind("XF86AudioMute", "Mute", { audio = "mute-toggle" }, { locked = true })
+-- Caps Lock and Num Lock stay the apps' keys; the shell hears of them to show
+-- which way they went (shell/services/LockKeys.qml). No name, so they are no
+-- row in Settings › Keybindings: there is nothing to move to another key.
+for _, key in ipairs({ "Caps_Lock", "Num_Lock" }) do
+  o.bind(key, nil, hl.dsp.global("karchy:lock-keys"), { locked = true, non_consuming = true, transparent = true, ignore_mods = true })
+end
 o.bind("XF86AudioMicMute", "Mute microphone", "karchy-audio-input-mute", { locked = true })
 -- A laptop's camera key cuts the camera off in hardware. The key is left to
 -- apps as well; karchy-camera-privacy shows what the switch did and sets the

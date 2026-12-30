@@ -10,19 +10,26 @@ const devices = (keyboards) => JSON.stringify({ mice: [], keyboards })
 eq(M.fromDevices(devices([
   { name: "usb-keyboard", capsLock: true, main: false },
   { name: "laptop-keyboard", capsLock: false, main: true },
-])), false)
+])), { capsLock: false, numLock: false })
 eq(M.fromDevices(devices([
   { name: "power-button", capsLock: false, main: false },
-  { name: "laptop-keyboard", capsLock: true, main: true },
-])), true)
+  { name: "laptop-keyboard", capsLock: true, numLock: true, main: true },
+])), { capsLock: true, numLock: true })
 // No main keyboard: on when any has it on.
-eq(M.fromDevices(devices([{ name: "a", capsLock: false }, { name: "b", capsLock: true }])), true)
-eq(M.fromDevices(devices([{ name: "a", capsLock: false }])), false)
+eq(M.fromDevices(devices([{ name: "a", capsLock: false }, { name: "b", capsLock: true }])), { capsLock: true, numLock: false })
+eq(M.fromDevices(devices([{ name: "a", capsLock: false }])), { capsLock: false, numLock: false })
 // No answer, or no keyboard in it: the state stays as it was.
 eq(M.fromDevices(""), null)
 eq(M.fromDevices("not json"), null)
 eq(M.fromDevices(devices([])), null)
 eq(M.fromDevices(JSON.stringify({ mice: [] })), null)
+
+// The toasts: only what changed since the last answer, and nothing for the first.
+const off = { capsLock: false, numLock: false }
+eq(M.changes(null, { capsLock: true, numLock: true }), [])
+eq(M.changes(off, off), [])
+eq(M.changes(off, { capsLock: true, numLock: false }), [{ key: "caps", on: true }])
+eq(M.changes({ capsLock: true, numLock: true }, off), [{ key: "caps", on: false }, { key: "num", on: false }])
 
 // A letter typed without Shift says it; anything else says nothing.
 eq(M.fromTyped("A", false, false), true)

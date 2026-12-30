@@ -372,8 +372,8 @@ if lua_bin:
         return sorted((kb.normalize(r["keys"]), r["action"]) for r in rows if r["keys"])
 
     def with_lid(rows, live):
-        # the lid switches are bound but are no rows
-        return sorted(rows + [pair for pair in live if pair[0].startswith("switch:")])
+        # the lid switches, Caps Lock and Num Lock are bound but are no rows
+        return sorted(rows + [pair for pair in live if pair[0].startswith("switch:") or pair[0] in ("caps_lock", "num_lock")])
 
     trace, live = run_layers([], "")
     eq(trace["errors"], [])

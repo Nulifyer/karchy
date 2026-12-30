@@ -55,6 +55,11 @@
             "value": "Minimized",
             "label": "Minimized windows",
             "description": "Shows while windows are minimized; click to bring one back"
+          },
+          {
+            "value": "CapsLock",
+            "label": "Caps Lock",
+            "description": "Shows while Caps Lock is on"
           }
         ]
       },
@@ -96,6 +101,11 @@
             "value": "Minimized",
             "label": "Minimized windows",
             "description": "Shows while windows are minimized; click to bring one back"
+          },
+          {
+            "value": "CapsLock",
+            "label": "Caps Lock",
+            "description": "Shows while Caps Lock is on"
           }
         ]
       },
