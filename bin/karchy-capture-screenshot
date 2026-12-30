@@ -2,8 +2,8 @@
 
 # karchy:summary=Take a screenshot
 # karchy:group=capture
-# karchy:args=[smart|region|windows|fullscreen|scroll] [copy|save] | --monitor [<monitor>|all] [file] | --window <window> [file]
-# karchy:examples=karchy screenshot | karchy capture screenshot region | karchy capture screenshot --monitor DP-1 /tmp/screen.png | karchy capture screenshot --window firefox
+# karchy:args=[smart|region|windows|fullscreen|scroll] [copy] [save] | --monitor [<monitor>|all] [file] | --window <window> [file]
+# karchy:examples=karchy screenshot | karchy capture screenshot region | karchy capture screenshot region save | karchy capture screenshot --monitor DP-1 /tmp/screen.png | karchy capture screenshot --window firefox
 # karchy:aliases=karchy screenshot
 
 # --monitor (also --screen) and --window take the picture at once, with nothing to pick or
@@ -23,13 +23,47 @@ fi
 #   karchy-i18n capture.screenshotSaved, karchy-i18n capture.screenshotSavedCopied,
 #   karchy-i18n capture.screenshotOpen, karchy-i18n capture.screenshotEdit
 omasnap_args=(--notify)
+quick=""
 for arg in "$@"; do
   case "$arg" in
-    copy) omasnap_args+=(--copy) ;;
-    save) omasnap_args+=(--save) ;;
+    copy) omasnap_args+=(--copy) quick=1 ;;
+    save) omasnap_args+=(--save) quick=1 ;;
+    --copy | --save) omasnap_args+=("$arg") quick=1 ;;
     slurp) ;;
     *) omasnap_args+=("$arg") ;;
   esac
 done
 
-exec omasnap "${omasnap_args[@]}"
+# copy and save do just that, with no editor.
+if [[ -n $quick ]]; then
+  exec omasnap "${omasnap_args[@]}"
+fi
+
+# Otherwise the picture is copied, then opens in the editor, and is a file only
+# once the person saves it there (D-387). Omasnap exits 0 for a capture and for
+# Esc alike; a capture adds an entry with a new id to its shelf of recent
+# captures, which it finishes writing before it exits.
+shelf=${OMASNAP_RECENT_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/Omarchy/omasnap/recent}
+recent_ids() {
+  local file
+  for file in "$shelf"/*-*.thumb.png; do
+    [[ -e $file ]] || continue
+    file=${file##*-}
+    echo "${file%.thumb.png}"
+  done | sort
+}
+
+# The hotkey closes an open editor. Omasnap would end it there and lose the
+# edits; its close socket does what Esc does.
+if pgrep -u "$UID" -f '^omasnap .*--pin-document ' >/dev/null &&
+  python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' \
+    "$XDG_RUNTIME_DIR/omasnap/overlay-close.sock" 2>/dev/null; then
+  exit 0
+fi
+
+before=$(recent_ids)
+KARCHY_SCREENSHOT_EDITS=1 omasnap "${omasnap_args[@]}" --copy || exit
+id=$(comm -13 <(echo "$before") <(recent_ids) | tail -n 1)
+[[ -n $id ]] || exit 0
+
+exec karchy-capture-screenshot-edit --copied "$id"

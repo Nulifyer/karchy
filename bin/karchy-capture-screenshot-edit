@@ -2,7 +2,7 @@
 
 # karchy:summary=Open a screenshot in Omasnap's editor on the focused display
 # karchy:group=capture
-# karchy:args=--recent <id> <file> | <file>
+# karchy:args=--recent <id> <file> | --copied <id> | <file>
 
 # Omasnap opens its editor on the monitor --handoff-monitor names, and without
 # one on the first screen Qt lists, the monitor that connected first. The
@@ -14,4 +14,48 @@ if [[ -n $monitor ]]; then
   args+=(--handoff-monitor "$monitor")
 fi
 
-exec omasnap "${args[@]}" "$@"
+if [[ ${1:-} != --copied ]]; then
+  exec omasnap "${args[@]}" "$@"
+fi
+
+# --copied: a capture just taken (its id on Omasnap's shelf of recent captures)
+# that is on the clipboard already. Closing the editor, with Esc too, leaves the
+# edited picture there (D-387). Omasnap itself forgets the edits on Esc, unless
+# the editor was opened from one of its pins: then it writes the finished
+# picture beside the pin's file (--pin-document). So this gives it such a file.
+# Omasnap takes only this folder and form of name, and deletes both files as it
+# exits unless someone else holds a lock on the first.
+id=${2:?}
+clipboard_sum() {
+  timeout 5s wl-paste --no-newline --type image/png 2>/dev/null | sha256sum
+}
+
+umask 077
+pin=$XDG_RUNTIME_DIR/omasnap/pin-$$-$(date +%s%3N)-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n').png
+trap 'rm -f -- "$pin" "$pin".* "${pin%.png}".*' EXIT
+: >"$pin"
+exec 9<"$pin"
+flock -s 9
+
+copied=$(clipboard_sum)
+if ! omasnap --notify "${args[@]}" --recent "$id" --pin-document "$pin" 9<&-; then
+  # The plain way in, should an Omasnap update change the one above.
+  omasnap --notify --clipboard 9<&-
+  exit
+fi
+
+# Something else copied since, such as the text read from the picture or an
+# edited picture by the editor's own Copy, stays.
+[[ $(clipboard_sum) == "$copied" ]] || exit 0
+
+put() {
+  [[ $(sha256sum <"$1") == "$copied" ]] || wl-copy --type image/png <"$1" >/dev/null 2>&1 9<&-
+}
+
+# Copy and Esc write the picture there. Save only notes where it saved it, and
+# has its own notification.
+if [[ -s $pin.preview.png ]]; then
+  put "$pin.preview.png" && karchy-toast -g copy "$(karchy-i18n capture.screenshotCopied)"
+elif saved=$(jq -er '.savedPath // empty' "${pin%.png}.json" 2>/dev/null) && [[ -s $saved ]]; then
+  put "$saved"
+fi

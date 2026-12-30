@@ -15355,7 +15355,7 @@
     {
       "id": "screenshots",
       "name": "Screenshots",
-      "description": "Print takes a screenshot, Super+Shift+S a region; each is saved and copied",
+      "description": "Print takes a screenshot, Super+Shift+S a region; each is copied and opens in the editor",
       "icon": "accessories-screenshot",
       "open": [
         "karchy-settings",

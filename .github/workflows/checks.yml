@@ -405,6 +405,8 @@ jobs:
         run: tests/notification-send.sh
       - name: What karchy says is a toast or a notification (D-386)
         run: tests/notification-kinds.sh
+      - name: A screenshot is copied and opens in the editor, and only Save writes a file (D-387)
+        run: tests/screenshot-editor.sh
       - name: An NVIDIA driver updated under the loaded module (D-270)
         run: tests/hw-nvidia-stale.sh
 

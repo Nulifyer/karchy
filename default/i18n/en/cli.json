@@ -124,6 +124,7 @@
   "capture.recordingSizeMB": "%1 MB",
   "capture.recordingStoppedEarly": "The recorder stopped before recording.",
   "capture.recordingWithoutAudio": "Recording without %1 audio",
+  "capture.screenshotCopied": "Screenshot copied",
   "capture.screenshotEdit": "Edit",
   "capture.screenshotOpen": "Open",
   "capture.screenshotSaved": "Screenshot saved",

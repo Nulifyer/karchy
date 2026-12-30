@@ -111,8 +111,8 @@ The magnifier (Settings › Accessibility › Magnifier, D-341) enlarges the scr
 
 | Key | Action | Tag |
 |---|---|---|
-| Super+Shift+S | Region screenshot (Omasnap): saved and copied; its notification has Open and Edit (annotate) | [New] |
-| Print | Screenshot of a region, window or screen (Omasnap): saved and copied; its notification has Open and Edit (annotate) | [O] |
+| Super+Shift+S | Region screenshot (Omasnap): copied, then opened in the editor (D-387) | [New] |
+| Print | Screenshot of a region, window or screen (Omasnap): copied, then opened in the editor (D-387) | [O] |
 | Alt+Print | Start/stop screen recording | [O] |
 
 ## Hardware keys (also work on the lock screen)

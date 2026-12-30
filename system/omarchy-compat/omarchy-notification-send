@@ -13,8 +13,19 @@
 # (--action <label> omasnap --recent <id>) moves ahead of Open, since a click
 # runs the first button, and runs through karchy-capture-screenshot-edit, which
 # opens the editor on the focused display.
+#
+# "Screenshot copied to clipboard" answers a key, so it is a toast (D-386), and
+# nothing at all when the editor opens on the picture next
+# (karchy-capture-screenshot sets KARCHY_SCREENSHOT_EDITS).
 
 args=("$@")
+for arg in "${args[@]}"; do
+  if [[ $arg == "Screenshot copied to clipboard" ]]; then
+    [[ -n ${KARCHY_SCREENSHOT_EDITS:-} ]] && exit 0
+    exec karchy-toast -g copy "$(karchy-i18n capture.screenshotCopied)"
+  fi
+done
+
 actions=()
 end=${#args[@]}
 for i in "${!args[@]}"; do

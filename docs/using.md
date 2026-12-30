@@ -14,7 +14,7 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 | `Super` + arrows | Left and Right move the focus, or on a floating workspace make halves and quarters; Up maximizes, Down restores or minimizes |
 | `Super` + `1` … `0` | Go to a workspace. With `Shift`, take the window along |
 | `Super` + `Tab` | Every window and workspace, to go to, move or close |
-| `Super` + `Shift` + `S` | Screenshot of a region |
+| `Super` + `Shift` + `S` | Screenshot of a region: copied, and open in the editor. `Esc` copies your edits and closes it; `Ctrl` + `S` saves a file |
 | `Super` + `L` | Lock |
 | `Super` + `Escape` | Power menu: lock, sleep, sign out, restart, shut down |
 
