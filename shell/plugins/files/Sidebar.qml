@@ -33,7 +33,9 @@ FocusScope {
     flick.reveal(root.cursor)
   }
 
-  onActiveFocusChanged: if (activeFocus && cursor < 0) {
+  onActiveFocusChanged: {
+    InputMode.focusCame(root)
+    if (!activeFocus || cursor >= 0) return
     for (let i = 0; i < rows.length; i++) if (rows[i].location === current) { cursor = i; break }
     if (cursor < 0 && usable.length) cursor = usable[0]
   }
@@ -102,13 +104,12 @@ FocusScope {
             font.letterSpacing: Style.font.labelSpacing
           }
 
-          Rectangle {
+          RowHighlight {
             visible: !row.heading
-            anchors.fill: parent
-            radius: Style.radius.control
-            color: row.here ? Style.selectedFill
-              : hover.hovered ? Style.hoverFill : "transparent"
-            FocusRing { shown: row.hasCursor; control: root; keyboardOnly: true }
+            selected: row.here
+            hovered: hover.hovered
+            cursor: row.hasCursor
+            control: root
             DropMark { anchors.fill: parent; visible: drop.marked }
           }
           Row {
@@ -150,7 +151,7 @@ FocusScope {
           HoverHandler { id: hover; enabled: !row.heading; onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
           TapHandler {
             enabled: !row.heading
-            onTapped: { root.cursor = row.index; root.forceActiveFocus(Qt.MouseFocusReason); root.chosen(row.modelData) }
+            onTapped: { InputMode.pointerMoved(); root.cursor = row.index; root.forceActiveFocus(Qt.MouseFocusReason); root.chosen(row.modelData) }
           }
           TapHandler {
             enabled: !row.heading

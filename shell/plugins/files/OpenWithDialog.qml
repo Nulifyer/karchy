@@ -80,8 +80,9 @@ FormDialog {
     activeFocusOnTab: true
     boundsBehavior: Flickable.StopAtBounds
     Controls.ScrollBar.vertical: ListScrollBar {}
-    Keys.onUpPressed: function(event) { if (root.cursor > 0) root.cursor--; else if (root.more) moreFilter.forceActiveFocus(Qt.TabFocusReason) }
-    Keys.onDownPressed: if (root.cursor < root.shown.length - 1) root.cursor++
+    onActiveFocusChanged: InputMode.focusCame(list)
+    Keys.onUpPressed: function(event) { InputMode.keyPressed(); if (root.cursor > 0) root.cursor--; else if (root.more) moreFilter.forceActiveFocus(Qt.TabFocusReason) }
+    Keys.onDownPressed: { InputMode.keyPressed(); if (root.cursor < root.shown.length - 1) root.cursor++ }
     Keys.onReturnPressed: root.choose(root.changeOnly)
     Keys.onEnterPressed: root.choose(root.changeOnly)
     onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
@@ -93,15 +94,16 @@ FormDialog {
       width: ListView.view.width
       height: Style.size(34)
       readonly property bool current: root.cursor === index
-      Rectangle {
-        anchors.fill: parent
-        radius: Style.radius.control
-        color: app.current ? Style.selectedAccentFill : appHover.hovered ? Style.hoverFill : "transparent"
-        FocusRing { shown: app.current && list.activeFocus; control: list; keyboardOnly: true }
+      RowHighlight {
+        selected: app.current
+        hovered: appHover.hovered
+        cursor: app.current && list.activeFocus
+        control: list
+        selectedFill: Style.selectedAccentFill
       }
       RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Style.spacing.md
+        anchors.leftMargin: Style.spacing.rowPaddingX
         anchors.rightMargin: Style.spacing.md
         spacing: Style.spacing.lg
         Image {
@@ -132,7 +134,7 @@ FormDialog {
           font.pixelSize: Style.font.bodySmall
         }
       }
-      HoverHandler { id: appHover }
+      HoverHandler { id: appHover; onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
       TapHandler {
         onSingleTapped: root.cursor = app.index
         onDoubleTapped: { root.cursor = app.index; root.choose(root.changeOnly) }

@@ -41,7 +41,7 @@ BorderSurface {
   opacity: place.state === "unreachable" ? 0.6 : 1
   Accessible.role: Accessible.Button
 
-  FocusRing { shown: root.current; control: root.focusControl }
+  FocusRing { shown: root.current; control: root.focusControl; walked: root.focusControl !== root }
   HoverHandler { id: hover; cursorShape: root.usable ? Qt.PointingHandCursor : Qt.ArrowCursor }
   TapHandler { onTapped: root.tapped() }
 

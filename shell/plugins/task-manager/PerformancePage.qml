@@ -112,7 +112,9 @@ FocusScope {
         Accessible.role: Accessible.List
         Accessible.name: Commons.I18n.t("taskManager.performance")
 
+        onActiveFocusChanged: InputMode.focusCame(list)
         Keys.onPressed: function(event) {
+          InputMode.keyPressed()
           if (event.key === Qt.Key_Down || event.key === Qt.Key_J || event.key === Qt.Key_Up || event.key === Qt.Key_K) {
             var step = event.key === Qt.Key_Down || event.key === Qt.Key_J ? 1 : -1
             var i = Math.max(0, Math.min(list.count - 1, list.currentIndex + step))
@@ -152,19 +154,19 @@ FocusScope {
           Accessible.name: entry.model.name + ", " + Model.deviceLine(entry.roles)
           Accessible.selected: selected
 
-          Rectangle {
-            anchors.fill: parent
-            radius: Style.radius.control
-            visible: entry.selected || entryMouse.containsMouse || (list.activeFocus && list.currentIndex === entry.index)
-            color: entry.selected ? Style.selectedFill : Style.hoverFill
-            border.width: list.activeFocus && list.currentIndex === entry.index ? Style.focusBorderWidth : 0
-            border.color: Style.focusBorderColor
+          RowHighlight {
+            selected: entry.selected
+            hovered: entryMouse.containsMouse
+            cursor: list.activeFocus && list.currentIndex === entry.index
+            control: list
           }
           MouseArea {
             id: entryMouse
             anchors.fill: parent
             hoverEnabled: true
+            onPositionChanged: function(mouse) { InputMode.pointerAt(entryMouse.mapToItem(null, mouse.x, mouse.y)) }
             onClicked: {
+              InputMode.pointerMoved()
               list.currentIndex = entry.index
               list.forceActiveFocus(Qt.MouseFocusReason)
               page.choose(entry.deviceId)
@@ -176,7 +178,7 @@ FocusScope {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Style.spacing.md
+            anchors.leftMargin: Style.spacing.rowPaddingX
             anchors.rightMargin: Style.spacing.md
             spacing: Style.spacing.lg
 

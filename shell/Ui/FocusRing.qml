@@ -19,15 +19,22 @@ import qs.Commons
 // sits in a control's background). A text field (`textEntry`) keeps its ring
 // however it got focus, since that's where typing goes. `keyboardOnly: false`
 // shows it whenever `shown`, for a list's current row inside an open popup.
+// `walked` is for a control that holds the focus and moves a cursor among its
+// rows with the arrows. Its ring follows InputMode alone: a click puts it
+// away and the next key brings it back, while the control's focus reason
+// stays what it was when the focus came. The control calls
+// InputMode.keyPressed() on a key, pointerAt() or pointerMoved() for the
+// pointer, and focusCame() when it gets the focus.
 BorderSurface {
   property bool shown: false
   property Item control: parent
   property bool textEntry: false
   property bool keyboardOnly: true
+  property bool walked: false
 
   readonly property bool _qtFocus: !!control && control.activeFocus === true
   readonly property bool _byKeyboard: !keyboardOnly
-    || (_qtFocus ? (textEntry || control.focusReason !== Qt.MouseFocusReason) : InputMode.keyboard)
+    || (_qtFocus && !walked ? (textEntry || control.focusReason !== Qt.MouseFocusReason) : InputMode.keyboard)
 
   anchors.fill: parent
   visible: shown && _byKeyboard

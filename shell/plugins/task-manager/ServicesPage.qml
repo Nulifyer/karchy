@@ -208,7 +208,7 @@ FocusScope {
     RowLayout {
       visible: !page.narrow && services.error === "" && list.count > 0
       Layout.fillWidth: true
-      Layout.leftMargin: Style.spacing.md
+      Layout.leftMargin: Style.spacing.rowPaddingX
       Layout.rightMargin: Style.spacing.lg
       spacing: Style.spacing.lg
       Repeater {
@@ -242,6 +242,7 @@ FocusScope {
       model: services
       boundsBehavior: Flickable.StopAtBounds
       keyNavigationEnabled: false
+      highlightFollowsCurrentItem: false
       currentIndex: -1
       reuseItems: true
       ScrollBar.vertical: ListScrollBar {}
@@ -255,7 +256,19 @@ FocusScope {
         list.positionViewAtIndex(i, ListView.Contain)
         if (list.currentItem) page.selectedUnit = list.currentItem.unit
       }
+      // With nothing chosen the keyboard still stands on a row, so the ring
+      // says where it is.
+      function placeCursor() {
+        if (list.activeFocus && !services.loading && list.currentIndex < 0 && list.count > 0) list.currentIndex = 0
+      }
+      Connections {
+        target: services
+        function onLoadingChanged() { Qt.callLater(list.placeCursor) }
+      }
+      onActiveFocusChanged: { InputMode.focusCame(list); placeCursor() }
+      onCountChanged: Qt.callLater(list.placeCursor)
       Keys.onPressed: function(event) {
+        InputMode.keyPressed()
         var page_ = Math.max(1, Math.floor(list.height / Style.spacing.controlHeight))
         if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { list.moveBy(1); event.accepted = true }
         else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { list.moveBy(-1); event.accepted = true }
@@ -263,6 +276,7 @@ FocusScope {
         else if (event.key === Qt.Key_PageUp) { list.moveBy(-page_); event.accepted = true }
         else if (event.key === Qt.Key_Home) { list.currentIndex = 0; list.moveBy(0); event.accepted = true }
         else if (event.key === Qt.Key_End) { list.currentIndex = list.count - 1; list.moveBy(0); event.accepted = true }
+        else if (event.key === Qt.Key_Space && page.selectedUnit === "") { list.moveBy(0); event.accepted = true }
         else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && page.selectedUnit !== "") { page.openDetails(page.selectedUnit); event.accepted = true }
         else if (Util.opensMenu(event)) {
           var row = list.currentItem
@@ -296,13 +310,11 @@ FocusScope {
         Accessible.name: model.name + ", " + Model.serviceStatus(model.status)
         Accessible.selected: selected
 
-        Rectangle {
-          anchors.fill: parent
-          visible: svc.selected || svcMouse.containsMouse
-          radius: Style.radius.control
-          color: svc.selected ? Style.selectedFill : Style.hoverFill
-          border.width: svc.selected && list.activeFocus ? Style.focusBorderWidth : 0
-          border.color: Style.focusBorderColor
+        RowHighlight {
+          selected: svc.selected
+          hovered: svcMouse.containsMouse
+          cursor: list.activeFocus && (svc.selected || (page.selectedUnit === "" && list.currentIndex === svc.index))
+          control: list
         }
         MouseArea {
           id: svcMouse
@@ -311,6 +323,7 @@ FocusScope {
           acceptedButtons: Qt.LeftButton | Qt.RightButton
           onPositionChanged: function(mouse) { InputMode.pointerAt(svcMouse.mapToItem(null, mouse.x, mouse.y)) }
           onPressed: {
+            InputMode.pointerMoved()
             page.selectedUnit = svc.unit
             list.currentIndex = svc.index
             list.forceActiveFocus(Qt.MouseFocusReason)
@@ -328,7 +341,7 @@ FocusScope {
         RowLayout {
           visible: !page.narrow
           anchors.fill: parent
-          anchors.leftMargin: Style.spacing.md
+          anchors.leftMargin: Style.spacing.rowPaddingX
           anchors.rightMargin: Style.spacing.lg
           spacing: Style.spacing.lg
           Text {
@@ -368,7 +381,7 @@ FocusScope {
         RowLayout {
           visible: page.narrow
           anchors.fill: parent
-          anchors.leftMargin: Style.spacing.md
+          anchors.leftMargin: Style.spacing.rowPaddingX
           anchors.rightMargin: Style.spacing.md
           spacing: Style.spacing.md
           ColumnLayout {

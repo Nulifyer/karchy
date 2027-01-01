@@ -33,6 +33,7 @@ FocusScope {
     return i < n ? deviceGroup.tileAt(i) : networkGroup.tileAt(i - n)
   }
 
+  onActiveFocusChanged: InputMode.focusCame(root)
   Keys.onPressed: function(event) {
     InputMode.keyPressed()
     const perRow = Math.max(1, Math.floor((flick.width - Style.spacing.panelPadding * 2 + Style.spacing.lg) / (root.tileWidth + Style.spacing.lg)))
@@ -201,7 +202,7 @@ FocusScope {
     Accessible.name: tile.place.name + ", " + tile.place.line
 
     HoverHandler { onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
-    onTapped: { root.cursor = tile.flatIndex; root.forceActiveFocus(Qt.MouseFocusReason); root.drives.open(tile.place) }
+    onTapped: { InputMode.pointerMoved(); root.cursor = tile.flatIndex; root.forceActiveFocus(Qt.MouseFocusReason); root.drives.open(tile.place) }
     TapHandler {
       acceptedButtons: Qt.RightButton
       onTapped: function(p) { root.cursor = tile.flatIndex; root.menuRequested(tile.place, tile, p.position.x, p.position.y) }

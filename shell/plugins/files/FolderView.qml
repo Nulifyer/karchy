@@ -111,6 +111,7 @@ FocusScope {
     else { root.model.selectOnly(i); root.anchorRow = i }
     list.currentIndex = i
     grid.currentIndex = i
+    InputMode.pointerMoved()
     root.forceActiveFocus(Qt.MouseFocusReason)
   }
 
@@ -126,6 +127,7 @@ FocusScope {
 
   function step(rows, cols) { return rows * (root.layout === "icons" ? grid.columns : 1) + cols }
 
+  onActiveFocusChanged: InputMode.focusCame(root)
   Keys.onPressed: function(event) {
     if (root.renaming >= 0) return
     if (event.key === Qt.Key_Escape && root.banding) { root.cancelBand(); event.accepted = true; return }
@@ -299,14 +301,15 @@ FocusScope {
       readonly property bool isCurrent: list.currentIndex === row.index
       readonly property bool cut: FileOps.clipboardIsCut && FileOps.clipboardLocations.indexOf(row.location) !== -1
 
-      Rectangle {
-        anchors.fill: parent
+      RowHighlight {
         anchors.leftMargin: Style.spacing.xs
         anchors.rightMargin: Style.spacing.xs
-        radius: Style.radius.control
-        color: row.selected ? Style.selectedAccentFill
-          : rowHover.hovered ? Style.hoverFill : "transparent"
-        FocusRing { shown: row.isCurrent && root.ringed; control: root; keyboardOnly: true }
+        selected: row.selected
+        hovered: rowHover.hovered
+        cursor: row.isCurrent && root.ringed
+        control: root
+        mark: false
+        selectedFill: Style.selectedAccentFill
         DropMark { anchors.fill: parent; visible: root.dropRow === row.index }
       }
 
@@ -455,13 +458,14 @@ FocusScope {
       readonly property bool isCurrent: grid.currentIndex === cell.index
       readonly property bool cut: FileOps.clipboardIsCut && FileOps.clipboardLocations.indexOf(cell.location) !== -1
 
-      Rectangle {
-        anchors.fill: parent
+      RowHighlight {
         anchors.margins: Style.spacing.xs
-        radius: Style.radius.control
-        color: cell.selected ? Style.selectedAccentFill
-          : cellHover.hovered ? Style.hoverFill : "transparent"
-        FocusRing { shown: cell.isCurrent && root.ringed; control: root; keyboardOnly: true }
+        selected: cell.selected
+        hovered: cellHover.hovered
+        cursor: cell.isCurrent && root.ringed
+        control: root
+        mark: false
+        selectedFill: Style.selectedAccentFill
         DropMark { anchors.fill: parent; visible: root.dropRow === cell.index }
       }
       FileIcon {
@@ -560,6 +564,7 @@ FocusScope {
   function dragFrom(i) {
     list.currentIndex = i
     grid.currentIndex = i
+    InputMode.pointerMoved()
     root.forceActiveFocus(Qt.MouseFocusReason)
     fileDrag.start(i)
     root.anchorRow = i

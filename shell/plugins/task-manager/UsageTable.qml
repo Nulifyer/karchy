@@ -52,6 +52,19 @@ FocusScope {
     })
   }
 
+  // The same under a row's highlight (the strongest state fill), which takes
+  // some of the contrast: lightened further where the text needs it.
+  readonly property var litTints: tints.map(function(c) {
+    if (c.a === 0) return c
+    var bg = Commons.Color.background
+    var fg = Commons.Color.foreground
+    for (var step = 0; step < 10; step++) {
+      var lighter = Util.mix(bg, c, step / 10)
+      if (Util.contrast(fg, Commons.Color.stateFill(fg, lighter)) >= 4.5) return lighter
+    }
+    return Qt.rgba(0, 0, 0, 0)
+  })
+
   // A row asked for its menu (right click, the Menu key).
   signal menuRequested(string key, Item item, real x, real y)
 
@@ -70,6 +83,21 @@ FocusScope {
       if (d && d.rowKey === key) { view.currentIndex = j; return true }
     }
     return false
+  }
+
+  // With nothing selected the keyboard still stands on a row, so the ring
+  // says where it is: the top one as the order changes, until a row is
+  // selected. When that row goes, the keyboard stays near its place.
+  property bool cursorAtTop: true
+  function placeCursor() {
+    if (root.window.selectedKey !== "") { root.cursorAtTop = false; return }
+    if (!view.activeFocus || view.count === 0) return
+    var at = view.itemAtIndex(view.currentIndex)
+    if (!root.cursorAtTop && at && at.rowType !== "group") return
+    for (var i = 0; i < view.count; i++) {
+      var it = view.itemAtIndex(i)
+      if (it && it.rowType !== "group") { view.currentIndex = i; return }
+    }
   }
 
   // Up and Down move between rows that can be chosen (not the group headings).
@@ -102,6 +130,14 @@ FocusScope {
   Binding { target: Sampler.units; property: "descending"; value: true; when: root.narrow }
   Binding { target: Sampler.units; property: "holdOrder"; value: rowsHover.hovered || holdTimer.running }
   Timer { id: holdTimer; interval: 2000 }
+  Connections {
+    target: Sampler
+    function onTickChanged() { Qt.callLater(root.placeCursor) }
+  }
+  Connections {
+    target: root.window
+    function onSelectedKeyChanged() { root.placeCursor() }
+  }
   Connections {
     target: rowsHover
     function onHoveredChanged() { if (!rowsHover.hovered) holdTimer.restart() }
@@ -175,9 +211,12 @@ FocusScope {
       Accessible.role: Accessible.Table
       Accessible.name: Commons.I18n.t("taskManager.processes")
 
+      onActiveFocusChanged: { InputMode.focusCame(view); Qt.callLater(root.placeCursor) }
+
       HoverHandler { id: rowsHover }
 
       Keys.onPressed: function(event) {
+        InputMode.keyPressed()
         var sel = root.window.selectedKey
         if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { root.move(1); event.accepted = true }
         else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { root.move(-1); event.accepted = true }
@@ -185,6 +224,10 @@ FocusScope {
         else if (event.key === Qt.Key_End) { view.currentIndex = view.count; root.move(-1); event.accepted = true }
         else if (event.key === Qt.Key_PageDown) { root.move(Math.max(1, Math.floor(view.height / root.rowHeight))); event.accepted = true }
         else if (event.key === Qt.Key_PageUp) { root.move(-Math.max(1, Math.floor(view.height / root.rowHeight))); event.accepted = true }
+        else if (sel === "" && event.key === Qt.Key_Space && view.currentItem && !view.currentItem.isGroup) {
+          root.window.selectedKey = view.currentItem.rowKey
+          event.accepted = true
+        }
         else if (sel !== "" && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
           var r = root.window.row(sel)
           if (r && r.rowType === "unit" && r.count > 1) Sampler.units.toggle(sel)
@@ -221,7 +264,7 @@ FocusScope {
           : model.frozen ? Model.stateWord("suspended", model.kind) : ""
         readonly property var figures: ({ cpu: model.cpu, memory: model.memory, diskRead: model.diskRead, diskWrite: model.diskWrite,
           netDown: model.netDown, netUp: model.netUp, gpu: model.gpu })
-        readonly property bool hot: rowMouse.containsMouse || (view.activeFocus && selected)
+        readonly property bool lit: selected || rowMouse.containsMouse
 
         width: view.width
         height: root.narrow ? root.narrowRowHeight : root.rowHeight
@@ -231,14 +274,31 @@ FocusScope {
         Accessible.name: model.name + (model.count > 1 ? " (" + model.count + ")" : "")
         Accessible.selected: selected
 
-        // Selection and hover, as a list row everywhere in karchy.
-        Rectangle {
-          anchors.fill: parent
-          visible: !rowItem.isGroup && (rowItem.selected || rowMouse.containsMouse)
-          radius: Style.radius.control
-          color: rowItem.selected ? Style.selectedFill : Style.hoverFill
-          border.width: rowItem.selected && view.activeFocus ? Style.focusBorderWidth : 0
-          border.color: Style.focusBorderColor
+        // The heat map, under the highlight so the row's fill and ring run
+        // whole across it.
+        Row {
+          visible: !root.narrow && !rowItem.isGroup
+          anchors.top: parent.top
+          anchors.bottom: parent.bottom
+          anchors.right: parent.right
+          anchors.rightMargin: Style.spacing.lg
+          Repeater {
+            model: root.columns
+            delegate: Rectangle {
+              required property string modelData
+              width: root.cellWidth
+              height: rowItem.height
+              color: (rowItem.lit ? root.litTints : root.tints)[Model.tintStep(modelData, rowItem.figures, Sampler.totals)]
+            }
+          }
+        }
+
+        RowHighlight {
+          visible: !rowItem.isGroup
+          selected: rowItem.selected
+          hovered: rowMouse.containsMouse
+          cursor: view.activeFocus && (rowItem.selected || (root.window.selectedKey === "" && view.currentIndex === rowItem.index))
+          control: view
         }
 
         MouseArea {
@@ -249,6 +309,7 @@ FocusScope {
           acceptedButtons: Qt.LeftButton | Qt.RightButton
           onPositionChanged: function(mouse) { InputMode.pointerAt(rowMouse.mapToItem(null, mouse.x, mouse.y)) }
           onPressed: function(mouse) {
+            InputMode.pointerMoved()
             root.window.selectedKey = rowItem.rowKey
             view.currentIndex = rowItem.index
             view.forceActiveFocus(Qt.MouseFocusReason)
@@ -273,7 +334,7 @@ FocusScope {
             Layout.fillWidth: true
             Layout.preferredWidth: 0
             Layout.fillHeight: true
-            Layout.leftMargin: rowItem.isGroup ? Style.spacing.xs : Style.spacing.xs + Math.max(0, rowItem.model.depth - 1) * Style.spacing.iconColumn
+            Layout.leftMargin: rowItem.isGroup ? Style.spacing.xs : Style.spacing.rowPaddingX + Math.max(0, rowItem.model.depth - 1) * Style.spacing.iconColumn
             spacing: Style.spacing.md
 
             // The chevron that opens a unit's processes.
@@ -334,14 +395,12 @@ FocusScope {
 
           Repeater {
             model: root.columns
-            delegate: Rectangle {
+            delegate: Item {
               required property string modelData
-              readonly property int step: rowItem.isGroup ? 0 : Model.tintStep(modelData, rowItem.figures, Sampler.totals)
               Layout.preferredWidth: root.cellWidth
-            Layout.minimumWidth: root.cellWidth
-            Layout.maximumWidth: root.cellWidth
+              Layout.minimumWidth: root.cellWidth
+              Layout.maximumWidth: root.cellWidth
               Layout.fillHeight: true
-              color: root.tints[step]
               Text {
                 anchors.right: parent.right
                 anchors.rightMargin: Style.spacing.md
@@ -366,7 +425,7 @@ FocusScope {
         RowLayout {
           visible: root.narrow
           anchors.fill: parent
-          anchors.leftMargin: Style.spacing.md
+          anchors.leftMargin: Style.spacing.rowPaddingX
           anchors.rightMargin: Style.spacing.md
           spacing: Style.spacing.md
 
