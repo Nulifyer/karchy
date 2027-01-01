@@ -120,6 +120,27 @@ void UnitModel::setFlat(bool v) {
   rebuild();
 }
 
+void UnitModel::setGrouped(bool v) {
+  if (m_grouped == v) return;
+  m_grouped = v;
+  Q_EMIT arrangeChanged();
+  rebuild(false);
+}
+
+void UnitModel::setTree(bool v) {
+  if (m_tree == v) return;
+  m_tree = v;
+  Q_EMIT arrangeChanged();
+  rebuild(false);
+}
+
+void UnitModel::setContainers(bool v) {
+  if (m_containers == v) return;
+  m_containers = v;
+  Q_EMIT arrangeChanged();
+  rebuild(false);
+}
+
 void UnitModel::setHoldOrder(bool v) {
   if (m_holdOrder == v) return;
   m_holdOrder = v;
@@ -219,19 +240,20 @@ UnitRow UnitModel::procRow(const UnitData &u, const ProcData &d) const {
   return r;
 }
 
-void UnitModel::rebuild() {
+void UnitModel::rebuild(bool keepHeld) {
   if (!m_snapshot) return;
   static const QRegularExpression space(QStringLiteral("\\s+"));
   const QStringList words = m_filter.toLower().split(space, Qt::SkipEmptyParts);
 
   // Where each row stands now, for holding the order.
+  const bool hold = m_holdOrder && keepHeld;
   QHash<QString, int> held;
-  if (m_holdOrder)
+  if (hold)
     for (int i = 0; i < m_rows.size(); i++) held.insert(m_rows[i].key, i);
 
   const bool byName = m_sortKey == QLatin1String("name");
   const auto before = [&](const UnitRow &a, const UnitRow &b) {
-    if (m_holdOrder) {
+    if (hold) {
       const int ha = held.value(a.key, INT_MAX), hb = held.value(b.key, INT_MAX);
       if (ha != hb) return ha < hb;
     }
@@ -249,7 +271,11 @@ void UnitModel::rebuild() {
     QVector<UnitRow> procs;
   };
   QVector<Shown> kinds[5];
+  // The units behind each heading, whose figures it adds up.
+  QVector<UnitRow> sums[5];
   QStringList detail;
+  const bool grouped = m_grouped && !m_flat, tree = m_tree || m_flat;
+  int hiddenMatches = 0;
   for (const UnitData &u : m_snapshot->units) {
     QVector<const ProcData *> forced;
     if (!words.isEmpty()) {
@@ -276,7 +302,26 @@ void UnitModel::rebuild() {
               break;
             }
     }
-    const bool open = !m_flat && (m_expanded.contains(u.key) || !forced.isEmpty());
+    if (u.kind == Kind::Container && !m_containers) {
+      hiddenMatches++;
+      continue;
+    }
+    if (!tree && !u.procs.isEmpty() && u.key != QLatin1String("kernel")) {
+      detail << u.key;
+      sums[int(u.kind)] << unitRow(u, false);
+      const auto add = [&](const ProcData &d) {
+        UnitRow r = procRow(u, d);
+        r.depth = 1;
+        r.icon = u.icon;
+        kinds[int(u.kind)] << Shown{r, {}};
+      };
+      if (forced.isEmpty())
+        for (const ProcData &d : u.procs) add(d);
+      else
+        for (const ProcData *d : std::as_const(forced)) add(*d);
+      continue;
+    }
+    const bool open = tree && !m_flat && (m_expanded.contains(u.key) || !forced.isEmpty());
     Shown s{unitRow(u, open), {}};
     if (open) {
       detail << u.key;
@@ -286,16 +331,19 @@ void UnitModel::rebuild() {
         for (const ProcData *d : std::as_const(forced)) s.procs << procRow(u, *d);
       std::sort(s.procs.begin(), s.procs.end(), before);
     }
+    sums[int(u.kind)] << s.row;
     kinds[int(u.kind)] << s;
   }
 
   QVector<UnitRow> next;
-  if (m_flat) {
-    QVector<UnitRow> all;
-    for (const auto &list : kinds)
-      for (const Shown &s : list) all << s.row;
-    std::sort(all.begin(), all.end(), before);
-    next = all;
+  if (!grouped) {
+    QVector<Shown> all;
+    for (const auto &list : kinds) all << list;
+    std::sort(all.begin(), all.end(), [&](const Shown &a, const Shown &b) { return before(a.row, b.row); });
+    for (const Shown &s : std::as_const(all)) {
+      next << s.row;
+      next << s.procs;
+    }
   } else {
     for (int k = 0; k < 5; k++) {
       QVector<Shown> &list = kinds[k];
@@ -310,14 +358,14 @@ void UnitModel::rebuild() {
       const auto add = [](double &sum, double v) {
         if (v >= 0) sum = std::max(sum, 0.0) + v;
       };
-      for (const Shown &s : std::as_const(list)) {
-        add(g.cpu, s.row.cpu);
-        add(g.memory, s.row.memory);
-        add(g.diskRead, s.row.diskRead);
-        add(g.diskWrite, s.row.diskWrite);
-        add(g.netDown, s.row.netDown);
-        add(g.netUp, s.row.netUp);
-        add(g.gpu, s.row.gpu);
+      for (const UnitRow &u : std::as_const(sums[k])) {
+        add(g.cpu, u.cpu);
+        add(g.memory, u.memory);
+        add(g.diskRead, u.diskRead);
+        add(g.diskWrite, u.diskWrite);
+        add(g.netDown, u.netDown);
+        add(g.netUp, u.netUp);
+        add(g.gpu, u.gpu);
       }
       g.cpu = g.cpu >= 0 ? std::min(100.0, g.cpu) : -1;
       g.gpu = g.gpu >= 0 ? std::min(100.0, g.gpu) : -1;
@@ -332,6 +380,10 @@ void UnitModel::rebuild() {
   const int before_ = int(m_rows.size());
   apply(next);
   if (m_rows.size() != before_) Q_EMIT countChanged();
+  if (hiddenMatches != m_hiddenMatches) {
+    m_hiddenMatches = hiddenMatches;
+    Q_EMIT hiddenMatchesChanged();
+  }
   if (detail != m_detail) {
     m_detail = detail;
     Q_EMIT detailChanged(detail);
@@ -365,6 +417,22 @@ QString UnitModel::keyFor(const QString &kind, const QString &name) const {
     } else if (u.unit == name) {
       return u.key;
     }
+  }
+  return {};
+}
+
+QString UnitModel::rowFor(const QString &key) const {
+  const auto listed = [&](const QString &k) {
+    return std::any_of(m_rows.cbegin(), m_rows.cend(), [&](const UnitRow &r) { return r.key == k; });
+  };
+  if (key.isEmpty() || listed(key)) return key;
+  if (!m_snapshot) return {};
+  const bool pid = key.startsWith(QLatin1String("pid:"));
+  const int wanted = pid ? key.mid(4).toInt() : 0;
+  for (const UnitData &u : m_snapshot->units) {
+    const QString other = pid ? (u.pids.contains(wanted) ? u.key : QString())
+                              : (u.key == key ? QStringLiteral("pid:%1").arg(u.mainPid) : QString());
+    if (!other.isEmpty()) return listed(other) ? other : QString();
   }
   return {};
 }

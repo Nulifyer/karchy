@@ -43,6 +43,29 @@ Item {
   // "processes", "performance" or "services".
   property string page: "processes"
   property bool paused: false
+  // How Processes lists what runs, as chosen in its View menu and kept for
+  // the person. `tree`: apps with their processes under them, or every
+  // process a row of its own.
+  property bool viewTree: true
+  property bool viewGrouped: true
+  property bool viewContainers: true
+  function setView(name, value) {
+    root[name] = value
+    viewFile.setText(JSON.stringify({ tree: root.viewTree, groupByType: root.viewGrouped, containers: root.viewContainers }, null, 1) + "\n")
+  }
+  FileView {
+    id: viewFile
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/karchy/task-manager/view.json"
+    blockLoading: true
+    atomicWrites: true
+    printErrors: false
+    onLoaded: {
+      var v = Model.viewFrom(text())
+      root.viewTree = v.tree
+      root.viewGrouped = v.groupByType
+      root.viewContainers = v.containers
+    }
+  }
   // A row `open` asked for: "vm:<name>", "container:<id>", a unit, or "".
   property string wanted: ""
   property string selectedKey: ""

@@ -53,8 +53,40 @@ FocusScope {
       : Sampler.units.keyFor("", w)
     if (key === "") return
     page.window.wanted = ""
-    page.window.selectedKey = key
-    Qt.callLater(function() { table.reveal(key); table.takeFocus() })
+    page.showRow(key)
+  }
+
+  // Goes to a row. One that is a hidden container's is listed again: asking
+  // for it counts for more than the View menu's choice.
+  function showRow(key) {
+    var r = page.window.row(key)
+    if (r && r.kind === "container" && !page.window.viewContainers) page.window.setView("viewContainers", true)
+    var shown = Sampler.units.rowFor(key) || key
+    page.window.selectedKey = shown
+    Qt.callLater(function() { table.reveal(shown); table.takeFocus() })
+  }
+
+  // The View menu: how the rows are listed. A narrow window's list is always
+  // the apps alone, sorted as one.
+  function viewItems() {
+    var w = page.window
+    function set(name, value) {
+      return function() {
+        w.setView(name, value)
+        // The selection goes to the row that stands for it now, or ends.
+        w.selectedKey = Sampler.units.rowFor(w.selectedKey)
+        if (w.selectedKey !== "") Qt.callLater(function() { table.reveal(w.selectedKey) })
+      }
+    }
+    var containers = { label: Commons.I18n.t("taskManager.viewContainers"), checked: w.viewContainers, run: set("viewContainers", !w.viewContainers) }
+    if (page.narrow) return [containers]
+    return [
+      { label: Commons.I18n.t("taskManager.viewTree"), checked: w.viewTree, run: set("viewTree", true) },
+      { label: Commons.I18n.t("taskManager.viewList"), checked: !w.viewTree, run: set("viewTree", false) },
+      { separator: true },
+      { label: Commons.I18n.t("taskManager.viewGrouped"), checked: w.viewGrouped, run: set("viewGrouped", !w.viewGrouped) },
+      containers
+    ]
   }
 
   // The right-click menu and ⋯: the same entries as the header.
@@ -128,6 +160,7 @@ FocusScope {
         selected: page.window.paused
         onClicked: page.window.paused = !page.window.paused
       }
+      ViewButton { visible: !page.narrow }
 
       // An app, a background unit or one process.
       Button {
@@ -229,6 +262,7 @@ FocusScope {
         options: Model.columns(Sampler.available).map(function(c) { return { value: c, label: Model.columnName(c) } })
         onChanged: function(value) { page.figure = value }
       }
+      ViewButton {}
     }
 
     InlineMessage {
@@ -264,8 +298,7 @@ FocusScope {
           Sampler.units.sortKey = Model.verdictColumn(page.verdict)
           Sampler.units.descending = true
         } else page.figure = Model.verdictColumn(page.verdict)
-        page.window.selectedKey = page.verdictTop.key
-        Qt.callLater(function() { table.reveal(page.verdictTop.key); table.takeFocus() })
+        page.showRow(page.verdictTop.key)
       }
     }
 
@@ -291,8 +324,23 @@ FocusScope {
       Layout.fillHeight: true
       iconName: "task.processes"
       title: Commons.I18n.fill(Commons.I18n.t("taskManager.noMatch"), [filterField.text])
-      actionText: Commons.I18n.t("taskManager.clearFilter")
-      onAction: { filterField.text = ""; table.takeFocus() }
+      // What the filter finds may be a container the View menu hides.
+      readonly property bool hidden: Sampler.units.hiddenMatches > 0
+      actionText: Commons.I18n.t(hidden ? "taskManager.viewContainers" : "taskManager.clearFilter")
+      onAction: {
+        if (hidden) page.window.setView("viewContainers", true)
+        else filterField.text = ""
+        table.takeFocus()
+      }
     }
+  }
+
+  component ViewButton: Button {
+    id: viewButton
+    focusable: true
+    bordered: true
+    iconText: Icons.glyph("files.view.list")
+    tooltipText: Commons.I18n.t("taskManager.view")
+    onClicked: menu.openAt(viewButton, 0, viewButton.height, page.viewItems())
   }
 }

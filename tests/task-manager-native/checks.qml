@@ -242,6 +242,60 @@ Item {
       units.flat = false
       next()
     },
+    // The View menu: no headings, a row per process, no containers.
+    function() {
+      units.toggle(firefox)
+      units.grouped = false
+      let r = rows(), k = keys()
+      check("ungrouped: no headings, processes stay under their unit", r.every(x => x.rowType !== "group") &&
+        k[k.indexOf(firefox) + 1].indexOf("pid:20") === 0 && k[k.indexOf(firefox) + 2].indexOf("pid:20") === 0, k)
+      units.toggle(firefox)
+      units.sortKey = "memory"
+      const top = rows().map(x => x.memory)
+      check("ungrouped: sorted as one list", top.every((v, i) => i === 0 || top[i - 1] >= v), top)
+      units.sortKey = "cpu"
+
+      units.grouped = true
+      const sum = units.get("group:app").memory
+      units.tree = false
+      r = rows()
+      check("list: a row per process, the kernel one row", r.every(x => x.rowType !== "unit" || x.key === "kernel") &&
+        r.some(x => x.key === "pid:200") && r.some(x => x.key === "pid:201"), r.map(x => x.key))
+      const p = r.find(x => x.key === "pid:201")
+      check("list: a process has its app's icon and no indent", p.icon === "firefox" && p.depth === 1, p)
+      check("list: a heading counts its rows and keeps its sum", units.get("group:app").count === 2 && units.get("group:app").memory === sum, units.get("group:app"))
+      check("list: a unit's row is its main process", units.rowFor(firefox) === "pid:200" && units.rowFor("kernel") === "kernel", units.rowFor(firefox))
+      units.grouped = false
+      check("list, ungrouped: no headings", rows().every(x => x.rowType !== "group"), keys())
+      units.filter = "isolated"
+      check("list: the filter finds one process", JSON.stringify(keys()) === JSON.stringify(["pid:201"]), keys())
+      units.filter = ""
+      units.grouped = true
+      units.tree = true
+      check("tree: a process's row is its unit while it is closed", units.rowFor("pid:201") === firefox, units.rowFor("pid:201"))
+
+      const ct = units.keyFor("container", "abcdef123456")
+      const cpuTotal = Sampler.totals.cpu
+      units.containers = false
+      check("containers hidden, heading too", rows().every(x => x.kind !== "container") && units.rowFor(ct) === "", keys())
+      check("a hidden container is still found and counted", units.keyFor("container", "abcdef123456") === ct && units.get(ct).name === "abcdef123456" && Sampler.totals.cpu === cpuTotal)
+      units.filter = "abcdef"
+      check("the filter tells of hidden matches", units.count === 0 && units.hiddenMatches === 1, [units.count, units.hiddenMatches])
+      units.filter = "firefox"
+      check("and of none", units.count > 0 && units.hiddenMatches === 0, units.hiddenMatches)
+      units.filter = ""
+      units.containers = true
+      check("containers back", units.rowFor(ct) === ct && units.hiddenMatches === 0)
+
+      // A change of what is listed sorts afresh, also while the order is held.
+      units.holdOrder = true
+      units.grouped = false
+      const held = rows().map(x => x.cpu)
+      check("ungrouped while held: sorted", held.every((v, i) => i === 0 || held[i - 1] >= v), held)
+      units.holdOrder = false
+      units.grouped = true
+      next()
+    },
     // A unit's processes.
     function() {
       units.toggle(firefox)

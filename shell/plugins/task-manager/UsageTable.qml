@@ -100,6 +100,9 @@ FocusScope {
     }
   }
 
+  // Whether a row has processes to open under it.
+  function opens(r) { return !!r && r.rowType === "unit" && r.count > 1 && Sampler.units.tree }
+
   // Up and Down move between rows that can be chosen (not the group headings).
   function move(step) {
     var dir = step >= 0 ? 1 : -1
@@ -126,6 +129,9 @@ FocusScope {
   }
 
   Binding { target: Sampler.units; property: "flat"; value: root.narrow }
+  Binding { target: Sampler.units; property: "grouped"; value: root.window.viewGrouped }
+  Binding { target: Sampler.units; property: "tree"; value: root.window.viewTree }
+  Binding { target: Sampler.units; property: "containers"; value: root.window.viewContainers }
   Binding { target: Sampler.units; property: "sortKey"; value: root.figure; when: root.narrow }
   Binding { target: Sampler.units; property: "descending"; value: true; when: root.narrow }
   Binding { target: Sampler.units; property: "holdOrder"; value: rowsHover.hovered || holdTimer.running }
@@ -230,17 +236,17 @@ FocusScope {
         }
         else if (sel !== "" && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
           var r = root.window.row(sel)
-          if (r && r.rowType === "unit" && r.count > 1) Sampler.units.toggle(sel)
+          if (root.opens(r)) Sampler.units.toggle(sel)
           event.accepted = true
         }
         else if (sel !== "" && (event.key === Qt.Key_Right || event.key === Qt.Key_L)) {
           var a = root.window.row(sel)
-          if (a && a.rowType === "unit" && a.count > 1 && !a.expanded) Sampler.units.toggle(sel)
+          if (root.opens(a) && !a.expanded) Sampler.units.toggle(sel)
           event.accepted = true
         }
         else if (sel !== "" && (event.key === Qt.Key_Left || event.key === Qt.Key_H)) {
           var b = root.window.row(sel)
-          if (b && b.rowType === "unit" && b.expanded) Sampler.units.toggle(sel)
+          if (root.opens(b) && b.expanded) Sampler.units.toggle(sel)
           event.accepted = true
         }
         else if (sel !== "" && event.key === Qt.Key_Delete) { root.window.endSelected(); event.accepted = true }
@@ -319,7 +325,7 @@ FocusScope {
           }
           onDoubleClicked: function(mouse) {
             if (mouse.button === Qt.RightButton) root.menuRequested(rowItem.rowKey, rowItem, mouse.x, mouse.y)
-            else if (rowItem.rowType === "unit" && rowItem.model.count > 1) Sampler.units.toggle(rowItem.rowKey)
+            else if (root.opens(rowItem.model)) Sampler.units.toggle(rowItem.rowKey)
           }
         }
 
@@ -344,7 +350,7 @@ FocusScope {
               Layout.fillHeight: true
               Text {
                 anchors.centerIn: parent
-                visible: rowItem.rowType === "unit" && rowItem.model.count > 1
+                visible: root.opens(rowItem.model)
                 text: Icons.glyph(rowItem.model.expanded ? "ui.chevron.down" : "ui.chevron.right")
                 font.family: Icons.family
                 font.pixelSize: Style.font.iconSmall
@@ -352,13 +358,13 @@ FocusScope {
               }
               MouseArea {
                 anchors.fill: parent
-                enabled: rowItem.rowType === "unit" && rowItem.model.count > 1
+                enabled: root.opens(rowItem.model)
                 cursorShape: Qt.PointingHandCursor
                 onClicked: Sampler.units.toggle(rowItem.rowKey)
               }
             }
             AppIcon {
-              visible: !rowItem.isGroup && rowItem.rowType !== "process"
+              visible: rowItem.model.depth === 1
               icon: rowItem.model.icon
               kind: rowItem.model.kind
             }

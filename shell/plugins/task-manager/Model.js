@@ -382,6 +382,13 @@ function serviceMenu(s, verb, pending) {
 // ------------------------------------------------------------ payload
 
 // What `open` was given: { page, select } as JSON, or {} for anything else.
+// Processes' view as it was kept: what the file doesn't say, or says wrongly,
+// is as it comes.
+function viewFrom(json) {
+  var v = parse(json)
+  return { tree: v.tree !== false, groupByType: v.groupByType !== false, containers: v.containers !== false }
+}
+
 function parse(json) {
   try {
     var p = JSON.parse(json || "{}")
@@ -392,7 +399,7 @@ function parse(json) {
 }
 
 if (typeof module !== "undefined")
-  module.exports = { percentCell: percentCell, percentWhole: percentWhole, memoryText: memoryText, diskRate: diskRate,
+  module.exports = { viewFrom: viewFrom, percentCell: percentCell, percentWhole: percentWhole, memoryText: memoryText, diskRate: diskRate,
     netRate: netRate, sum: sum, cell: cell, total: total, split: split, tintStep: tintStep, verdictResource: verdictResource,
     verdictText: verdictText, verdictColumn: verdictColumn, graceMs: graceMs, endingState: endingState, stateWord: stateWord,
     groupName: groupName, columnName: columnName, columns: columns, uptime: uptime, fact: fact, deviceLine: deviceLine,

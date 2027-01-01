@@ -9,6 +9,11 @@ const M = require("./lib/qml-js.js").load(root + "/shell/plugins/task-manager/Mo
 const fs = require("fs")
 const path = require("path")
 
+// The kept view: defaults for a missing, broken or odd file.
+const plain = { tree: true, groupByType: true, containers: true }
+for (const text of ["", "{", "[]", "null", "{}", '{"tree": 0}']) assert.deepStrictEqual({ ...M.viewFrom(text) }, plain, text)
+assert.deepStrictEqual({ ...M.viewFrom('{"tree": false, "containers": false}') }, { tree: false, groupByType: true, containers: false })
+
 // Figures: a share with one decimal, quiet rows as plain 0; whole percent
 // for totals; memory binary; disk decimal MB/s; network in bits.
 assert.strictEqual(M.percentCell(3.14), "3.1%")
