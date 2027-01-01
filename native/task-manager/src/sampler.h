@@ -30,6 +30,9 @@ class Sampler : public QObject {
   Q_PROPERTY(bool recordOnPressure READ recordOnPressure WRITE setRecordOnPressure NOTIFY recordOnPressureChanged)
   // Per-app network (nethogs) while Processes is shown.
   Q_PROPERTY(bool networkPerApp READ networkPerApp WRITE setNetworkPerApp NOTIFY networkPerAppChanged)
+  // Only the devices are shown (the summary window): processes aren't read,
+  // and `units` stays as it was.
+  Q_PROPERTY(bool devicesOnly READ devicesOnly WRITE setDevicesOnly NOTIFY devicesOnlyChanged)
   // Hyprland's windows: [{pid, address, class, title}]. A unit with one is
   // an app.
   Q_PROPERTY(QVariantList windows READ windows WRITE setWindows NOTIFY windowsChanged)
@@ -70,6 +73,8 @@ public:
   void setRecordOnPressure(bool v);
   bool networkPerApp() const { return m_networkPerApp; }
   void setNetworkPerApp(bool v);
+  bool devicesOnly() const { return m_devicesOnly; }
+  void setDevicesOnly(bool v);
   QVariantList windows() const { return m_windows; }
   void setWindows(const QVariantList &v);
   bool recording() const { return m_recording; }
@@ -108,6 +113,7 @@ Q_SIGNALS:
   void activeChanged();
   void recordOnPressureChanged();
   void networkPerAppChanged();
+  void devicesOnlyChanged();
   void windowsChanged();
   void recordingChanged();
   void tickChanged();
@@ -128,7 +134,7 @@ private:
   QHash<QString, Series> m_series;
   QElapsedTimer m_clock;
   double m_arrivedAt = 0, m_interval = 1000;
-  bool m_active = false, m_recordOnPressure = true, m_networkPerApp = false, m_recording = false;
+  bool m_active = false, m_recordOnPressure = true, m_networkPerApp = false, m_recording = false, m_devicesOnly = false;
   QVariantList m_windows;
   int m_tick = 0;
   std::shared_ptr<kt::Guard> m_guard;

@@ -49,6 +49,8 @@ Item {
     function onActionFailed(id, reason) { root.failures.push(id) }
   }
   property var failures: []
+  property string before: ""
+  property int cpuPoints: 0
 
   // Model signals: a reset after the first fill would recreate the view's
   // delegates.
@@ -395,6 +397,31 @@ Item {
         } else later(200, wait)
       }
       later(200, wait)
+    },
+    // The summary view: the devices alone. The units stay as they were, no
+    // process is read, and the first figures after it start afresh.
+    function() {
+      root.before = JSON.stringify(keys())
+      root.cpuPoints = Sampler.history("cpu").length
+      Sampler.devicesOnly = true
+      put({ "proc/stat": "cpu  1400 0 500 8800 100 0 0 0 0 0\ncpu0 700 0 250 4400 50 0 0 0 0 0\ncpu1 700 0 250 4400 50 0 0 0 0 0\n" },
+        function() { step(1000, next) })
+    },
+    function() {
+      check("devices alone: a graph goes on", near(device("cpu").value, 30) && Sampler.history("cpu").length === root.cpuPoints + 1, device("cpu").value)
+      check("devices alone: every device is there", deviceIds().length === 7, deviceIds())
+      check("devices alone: processes aren't counted", fact(device("cpu"), "processes") === undefined && fact(device("cpu"), "threads") === undefined)
+      check("devices alone: the units stay", JSON.stringify(keys()) === root.before && root.before !== "[]", keys())
+      check("devices alone: the columns stay", Sampler.available.diskPerApp && Sampler.available.gpuPerApp, Sampler.available)
+      put({ ["sys/fs/cgroup/" + firefox + "/cpu.stat"]: "usage_usec 95500000\n" }, function() { Sampler.devicesOnly = false; step(1000, next) })
+    },
+    function() {
+      check("units again: no figure from before", units.get(firefox).cpu === -1, units.get(firefox).cpu)
+      put({ ["sys/fs/cgroup/" + firefox + "/cpu.stat"]: "usage_usec 96000000\n" }, function() { step(1000, next) })
+    },
+    function() {
+      check("units again: figures from the second reading", near(units.get(firefox).cpu, 25), units.get(firefox).cpu)
+      next()
     },
   ] }
 

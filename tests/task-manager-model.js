@@ -105,6 +105,37 @@ assert.strictEqual(M.fact({ key: "unknownThing", value: 1 }), null)
 assert.strictEqual(M.deviceLine({ kind: "cpu", value: 9.4, facts: [{ key: "speed", value: 2.1e9 }] }), "9%  2.10 GHz")
 assert.strictEqual(M.deviceLine({ kind: "net", value: 0, facts: [{ key: "download", value: 375000 }, { key: "upload", value: 0 }] }), "3.0 Mb/s down · 0 Mb/s up")
 
+// Summary view: one figure a device; a graph's lines.
+const eth = { id: "net:eth0", kind: "net", value: 0, facts: [{ key: "download", value: 375000 }, { key: "upload", value: 0 }] }
+assert.strictEqual(M.summaryFigure({ kind: "cpu", value: 9.4, facts: [{ key: "speed", value: 2.1e9 }] }), "9%")
+assert.strictEqual(M.summaryFigure({ kind: "memory", value: 23.2, facts: [] }), "23%")
+assert.strictEqual(M.summaryFigure(eth), "3.0 Mb/s down")
+assert.strictEqual(M.summaryFigure({ id: "net:eth0", kind: "net", value: -1, facts: [] }), "")
+assert.strictEqual(M.summaryFigure({ kind: "fans", value: 2100, facts: [] }), "2,100 rpm")
+assert.strictEqual(M.summaryFigure(null), "")
+assert.deepStrictEqual([...M.graphSeries({ id: "disk:sda", kind: "disk" })], ["disk:sda.read", "disk:sda.write"])
+assert.deepStrictEqual([...M.graphSeries(eth)], ["net:eth0.down", "net:eth0.up"])
+assert.deepStrictEqual([...M.graphSeries({ id: "cpu", kind: "cpu" })], ["cpu", ""])
+assert.deepStrictEqual([...M.graphSeries(null)], ["", ""])
+
+// Its place: kept from the nearest corner, so it is in the same corner of
+// another monitor, and never under the bar or off the screen.
+const json = v => JSON.parse(JSON.stringify(v))
+const wide = M.monitorArea({ x: 0, y: 0, width: 2560, height: 1440, scale: 1, transform: 0, reserved: [0, 40, 0, 0] })
+const small = M.monitorArea({ x: 2560, y: 0, width: 1920, height: 1200, scale: 1.5, transform: 0, reserved: [0, 0, 0, 50] })
+assert.deepStrictEqual(json(small), { x: 2560, y: 0, width: 1280, height: 800, free: { x: 2560, y: 0, width: 1280, height: 750 } })
+assert.strictEqual(M.monitorArea({ x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 1 }).width, 1080)
+const size = { width: 260, height: 200 }
+for (const text of ["", "{", "null", '{"place": {"right": 1}}', '{"place": {"right": true, "bottom": true, "dx": null, "dy": 1}}', '{"list": {"width": -5, "height": 3}}'])
+  assert.deepStrictEqual(json(M.summaryFrom(text)), { place: { right: true, bottom: true, dx: 40, dy: 40 }, list: null, graph: null }, text)
+assert.deepStrictEqual(json(M.rectAt(M.summaryFrom("").place, size, wide)), { x: 2260, y: 1200, ...size })
+assert.deepStrictEqual(json(M.rectAt(M.summaryFrom("").place, size, small)), { x: 3540, y: 550, ...size })
+for (const at of [{ x: 30, y: 60 }, { x: 2200, y: 60 }, { x: 30, y: 1100 }, { x: 2200, y: 1100 }])
+  assert.deepStrictEqual(json(M.rectAt(M.placeOf({ ...at, ...size }, wide), size, wide)), { ...at, ...size }, "a place comes back as it was")
+assert.deepStrictEqual(json(M.rectAt(M.placeOf({ x: 2300, y: 50, ...size }, wide), size, small)), { x: 3580, y: 50, ...size })
+assert.deepStrictEqual(json(M.rectAt({ right: false, bottom: false, dx: -80, dy: 0 }, size, wide)), { x: 0, y: 40, ...size })
+assert.deepStrictEqual(json(M.summaryFrom('{"graph": {"width": 400, "height": 300}}').graph), { width: 400, height: 300 })
+
 // Services' words.
 assert.strictEqual(M.serviceStatus("failed"), "Failed")
 assert.strictEqual(M.serviceStatus("anything"), "Stopped")

@@ -2,7 +2,7 @@
 
 One line each. The full text (reason, specification, evidence, the user's words) is in `reference/decisions.md`; `grep '| D-217 '` there finds one. "see" names later decisions that change or extend a line, so read those too. `docs/components.md`, `docs/keybindings.md` and `docs/menu.md` are binding as well.
 
-A new decision takes the next free D-number (after D-389) and one line here with its reason, `(rejected: …)` where something was, and lasting evidence. Its specification goes to the docs that own the area, not here.
+A new decision takes the next free D-number (after D-390) and one line here with its reason, `(rejected: …)` where something was, and lasting evidence. Its specification goes to the docs that own the area, not here.
 
 ## Binding decisions
 
@@ -355,6 +355,7 @@ A new decision takes the next free D-number (after D-389) and one line here with
 - D-387: A screenshot is copied and opens in the editor, Esc keeps the edited picture on the clipboard, and only Save writes a file (amends D-34)
 - D-388: Sleep and Hibernate name an app that keeps the computer awake and offer "Sleep anyway", without a password past the person's own apps
 - D-389: Processes' view options sit behind a View button, as Files' do: Tree or List, Group by type, Show containers (rejected: one ⋯ for these and the selected row's actions, which comes and goes with the selection)
+- D-390: Task manager's Performance has Windows' summary views: a small pinned window of every device, or of one device's graph, that takes the full window's place (rejected: shrinking the full window itself, which Hyprland would have to untile and retile)
 
 ## Open decisions
 

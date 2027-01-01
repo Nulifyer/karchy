@@ -16,6 +16,10 @@ import "Model.js" as Model
 //
 // Narrow: the list is the page; a device opens its own, with "‹ Performance"
 // to go back.
+//
+// A double-click on the list, or "Summary view" in its right-click menu, puts
+// the small window of every device in this window's place, and on the large
+// graph the small window of that device alone (SummaryWindow), as in Windows.
 FocusScope {
   id: page
 
@@ -38,28 +42,6 @@ FocusScope {
     else page.window.performanceDevice = id
   }
 
-  // The series a device's thumbnail draws, and the main line of its graph.
-  function headline(d) {
-    if (!d) return ""
-    if (d.series) return d.series
-    if (d.kind === "cpu" || d.kind === "memory") return d.kind
-    if (d.kind === "disk") return d.id + ".active"
-    if (d.kind === "net") return d.id + ".down"
-    if (d.kind === "gpu") return d.id
-    return ""
-  }
-  function factValue(d, key) {
-    var out
-    ;(d && d.facts || []).forEach(function(f) { if (f && f.key === key) out = f.value })
-    return out
-  }
-  // A graph's fixed top, or 0 to follow the traffic.
-  function ceilingFor(d) {
-    if (!d) return 0
-    if (d.kind === "cpu" || d.kind === "gpu") return 100
-    if (d.kind === "memory") return Number(page.factValue(d, "total")) || 0
-    return 0
-  }
   function topLabel(d, top) {
     if (!d) return ""
     if (d.kind === "cpu" || d.kind === "gpu") return Model.percentWhole(100)
@@ -77,6 +59,37 @@ FocusScope {
     if (d.kind === "gpu") return Commons.I18n.t("taskManager.graphUtilization")
     return ""
   }
+
+  function openListMenu(item, x, y) {
+    menu.openAt(item, x, y, [{ label: Commons.I18n.t("taskManager.summaryView"), icon: "task.performance",
+      run: function() { page.window.showSummary("all") } }])
+  }
+  function openGraphMenu(item, x, y) {
+    menu.openAt(item, x, y, [{ label: Commons.I18n.t("taskManager.graphSummaryView"), icon: "task.performance",
+      run: function() { if (page.device) page.window.showSummary(page.device.id) } }])
+  }
+
+  // Narrow, the first click of a double-click puts the device's page over the
+  // list, so the second one is taken here, where the first one was.
+  MouseArea {
+    id: secondClick
+    property point first
+    function expect(at) {
+      if (!page.narrow) return
+      first = at
+      waiting.restart()
+    }
+    anchors.fill: parent
+    z: 1
+    enabled: waiting.running
+    onPressed: function(mouse) {
+      waiting.stop()
+      if (Math.abs(mouse.x - first.x) + Math.abs(mouse.y - first.y) > Style.size(8)) { mouse.accepted = false; return }
+      page.window.showSummary("all")
+    }
+    Timer { id: waiting; interval: Qt.styleHints.mouseDoubleClickInterval }
+  }
+  ContextMenu { id: menu; parent: page.Window.window ? page.Window.window.contentItem : page }
 
   RowLayout {
     anchors.fill: parent
@@ -125,6 +138,9 @@ FocusScope {
           } else if (page.narrow && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space)) {
             if (list.currentItem) page.choose(list.currentItem.deviceId)
             event.accepted = true
+          } else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+            if (list.currentItem) page.openListMenu(list.currentItem, Style.spacing.xxl, list.currentItem.height)
+            event.accepted = true
           }
         }
 
@@ -164,13 +180,19 @@ FocusScope {
             id: entryMouse
             anchors.fill: parent
             hoverEnabled: true
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             onPositionChanged: function(mouse) { InputMode.pointerAt(entryMouse.mapToItem(null, mouse.x, mouse.y)) }
-            onClicked: {
+            onClicked: function(mouse) {
               InputMode.pointerMoved()
               list.currentIndex = entry.index
               list.forceActiveFocus(Qt.MouseFocusReason)
-              page.choose(entry.deviceId)
+              if (mouse.button === Qt.RightButton) page.openListMenu(entry, mouse.x, mouse.y)
+              else {
+                secondClick.expect(entryMouse.mapToItem(page, mouse.x, mouse.y))
+                page.choose(entry.deviceId)
+              }
             }
+            onDoubleClicked: function(mouse) { if (mouse.button === Qt.LeftButton) page.window.showSummary("all") }
           }
 
           RowLayout {
@@ -191,8 +213,8 @@ FocusScope {
               Graph {
                 anchors.fill: parent
                 anchors.margins: Style.spacing.hairline
-                series: page.headline(entry.roles)
-                ceiling: page.ceilingFor(entry.roles)
+                series: Model.headline(entry.roles)
+                ceiling: Model.ceilingFor(entry.roles)
                 color: Commons.Color.deviceColor(entry.model.kind)
                 fillOpacity: 0.18
                 lineWidth: 1
@@ -326,15 +348,24 @@ FocusScope {
               id: bigGraph
               anchors.fill: parent
               anchors.margins: Style.spacing.hairline
-              series: page.headline(page.device) === "" ? "" : page.device.kind === "disk" ? page.device.id + ".read" : page.headline(page.device)
-              series2: !page.device ? "" : page.device.kind === "disk" ? page.device.id + ".write" : page.device.kind === "net" ? page.device.id + ".up" : ""
-              ceiling: page.ceilingFor(page.device)
+              series: Model.graphSeries(page.device)[0]
+              series2: Model.graphSeries(page.device)[1]
+              ceiling: Model.ceilingFor(page.device)
               color: Commons.Color.deviceColor(page.device ? page.device.kind : "")
               color2: Commons.Color.deviceColor2(page.device ? page.device.kind : "")
               fillOpacity: 0.18
               gridColor: Util.alpha(Commons.Color.foreground, Style.opacity.quiet)
               gridLines: 4
               lineWidth: 1.5
+            }
+            MouseArea {
+              anchors.fill: parent
+              acceptedButtons: Qt.LeftButton | Qt.RightButton
+              onClicked: function(mouse) {
+                InputMode.pointerMoved()
+                if (mouse.button === Qt.RightButton) page.openGraphMenu(this, mouse.x, mouse.y)
+              }
+              onDoubleClicked: function(mouse) { if (mouse.button === Qt.LeftButton && page.device) page.window.showSummary(page.device.id) }
             }
           }
           RowLayout {
@@ -386,7 +417,7 @@ FocusScope {
           rowSpacing: Style.spacing.sm
           Repeater {
             id: coreRepeater
-            model: page.device && page.device.kind === "cpu" ? Number(page.factValue(page.device, "logicalProcessors")) || 0 : 0
+            model: page.device && page.device.kind === "cpu" ? Number(Model.factValue(page.device, "logicalProcessors")) || 0 : 0
             delegate: Rectangle {
               required property int index
               Layout.fillWidth: true

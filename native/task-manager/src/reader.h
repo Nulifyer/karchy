@@ -32,6 +32,7 @@ public Q_SLOTS:
   void setActive(bool active);
   void setRecordOnPressure(bool on);
   void setNetworkPerApp(bool on);
+  void setDevicesOnly(bool on);
   void setWindows(const QVector<WindowInfo> &windows);
   // The units whose processes are shown: their processes' memory is read.
   void setDetail(const QStringList &unitKeys);
@@ -105,6 +106,9 @@ private:
   QElapsedTimer m_clock;
   double m_lastReal = 0, m_time = 0, m_lastDt = 0;
   bool m_active = false, m_recordOnPressure = true, m_networkPerApp = false, m_recording = false;
+  bool m_devicesOnly = false, m_diskPerApp = false;
+  // The next reading is due in 250 ms: the units are being read again.
+  bool m_soon = false;
   bool m_haveBase = false;
   int m_readingsSinceStart = 0;
   int m_calm = 0;

@@ -31,6 +31,12 @@ import "Model.js" as Model
 // session or this window (Hyprland, the shell, Task manager itself). A virtual
 // machine shuts down and a container stops through their own commands.
 //
+// Summary view: a double-click in Performance hides this window and shows a
+// small one of the devices that stays above the others (SummaryWindow.qml).
+// One of the two is open at a time, and opening Task manager again by its key
+// or its command brings this one back. A floating window comes back where it
+// was; a tile is tiled anew.
+//
 // Narrow (a tile beside other windows): the sidebar goes behind a
 // SidebarSwitcher, Processes is one list with one figure, Performance's
 // device list is the page and a device opens its own.
@@ -81,13 +87,16 @@ Item {
   property string errorDetails: ""
   property var pendingConfirm: null
 
+  // For tools/shell-render: the window that is open.
+  readonly property var activeWindow: summary.shown ? summary.window : window
   readonly property string windowTitle: "Task manager" // i18n: ignore (Hyprland's rules match it)
   readonly property bool narrow: window.width < Style.spacing.windowNarrow
 
   // The figures are read only while someone can see them.
-  readonly property bool sampling: root.opened && window.visible && !root.paused
+  readonly property bool sampling: (root.opened && window.visible && !root.paused) || summary.shown
+  Binding { target: Sampler; property: "devicesOnly"; value: summary.shown && !root.opened }
   Binding { target: Sampler; property: "active"; value: root.sampling }
-  Binding { target: Sampler; property: "networkPerApp"; value: root.sampling && root.page === "processes" }
+  Binding { target: Sampler; property: "networkPerApp"; value: root.sampling && root.opened && root.page === "processes" }
   Binding { target: Sampler; property: "windows"; value: root.windowList }
 
   // The windows Hyprland has, for which units are apps and which windows End
@@ -137,11 +146,78 @@ Item {
   function open(payloadJson) {
     var p = Model.parse(payloadJson)
     if (p.page === "processes" || p.page === "performance" || p.page === "services") root.page = p.page
-    else if (!root.opened) root.page = "processes"
+    else if (!root.opened) root.page = summary.shown ? "performance" : "processes"
     root.wanted = p.select ? String(p.select) : ""
     if (root.wanted !== "") root.page = "processes"
+    if (p.summary && !root.opened) {
+      summary.show(String(p.summary))
+      return
+    }
+    // The one before the other, so the readings go on without a gap.
+    if (!root.opened) ownPlace.returning = summary.shown
     root.opened = true
+    summary.hide()
     Hyprland.refreshToplevels()
+  }
+
+  // Performance's small window in this one's place: "all" or a device's id.
+  function showSummary(view) {
+    ownPlace.remember(function() {
+      root.paused = false
+      summary.show(view)
+      root.close()
+    })
+  }
+
+  // The full view again, on the device that was double-clicked.
+  function leaveSummary(device) {
+    if (device) {
+      root.performanceDevice = device
+      root.narrowDevice = device
+    }
+    root.open("{}")
+  }
+
+  SummaryWindow {
+    id: summary
+    onFullViewAsked: function(device) { root.leaveSummary(device) }
+  }
+
+  // Where this window was when the summary took its place, for when it comes
+  // back: a floating one, on the monitor it was on.
+  QtObject {
+    id: ownPlace
+    property var kept: null
+    property bool returning: false
+    readonly property bool restores: returning && kept !== null
+    function remember(then) {
+      desktop.look(function(now) {
+        ownPlace.kept = null
+        var w = now.clients.find(function(c) { return c["class"] === Quickshell.appId && c.title === root.windowTitle })
+        if (w && w.floating && !w.fullscreen)
+          ownPlace.kept = { monitor: w.monitor, x: w.at[0], y: w.at[1], width: w.size[0], height: w.size[1] }
+        then()
+      })
+    }
+  }
+  HyprlandLook { id: desktop }
+  Connections {
+    target: Hyprland
+    enabled: root.opened && ownPlace.restores
+    function onRawEvent(event) {
+      if (event.name !== "openwindow") return
+      var data = String(event.data)
+      if (!data.endsWith("," + Quickshell.appId + "," + root.windowTitle)) return
+      var address = "0x" + data.split(",")[0]
+      var kept = ownPlace.kept
+      desktop.look(function(now) {
+        ownPlace.returning = false
+        var w = now.clients.find(function(c) { return c.address === address })
+        if (!w || !w.floating) return
+        if (w.monitor === kept.monitor) desktop.place(address, kept)
+        else ownSize.refit(true)
+      })
+    }
   }
 
   function toggle() {
@@ -322,8 +398,9 @@ Item {
   // ------------------------------------------------------------ window
 
   OwnSize {
+    id: ownSize
     title: root.windowTitle
-    active: root.opened
+    active: root.opened && !ownPlace.restores
     width: window.implicitWidth
     height: window.implicitHeight
   }

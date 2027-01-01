@@ -345,6 +345,99 @@ function deviceLine(d) {
   return ""
 }
 
+// The series a device's thumbnail draws, and the main line of its graph.
+function headline(d) {
+  if (!d) return ""
+  if (d.series) return d.series
+  if (d.kind === "cpu" || d.kind === "memory") return d.kind
+  if (d.kind === "disk") return d.id + ".active"
+  if (d.kind === "net") return d.id + ".down"
+  if (d.kind === "gpu") return d.id
+  return ""
+}
+
+// The one or two lines of a device's own graph: read and write, download and
+// upload, or its headline.
+function graphSeries(d) {
+  if (!d || headline(d) === "") return ["", ""]
+  if (d.kind === "disk") return [d.id + ".read", d.id + ".write"]
+  if (d.kind === "net") return [headline(d), d.id + ".up"]
+  return [headline(d), ""]
+}
+
+function factValue(d, key) {
+  var out
+  ;(d && d.facts || []).forEach(function(f) { if (f && f.key === key) out = f.value })
+  return out
+}
+
+// A graph's fixed top, or 0 to follow the traffic.
+function ceilingFor(d) {
+  if (!d) return 0
+  if (d.kind === "cpu" || d.kind === "gpu") return 100
+  if (d.kind === "memory") return Number(factValue(d, "total")) || 0
+  return 0
+}
+
+// ------------------------------------------------------------ summary view
+
+// The one figure a device has in the summary window.
+function summaryFigure(d) {
+  if (!d) return ""
+  if (d.kind === "net") {
+    var down = netRate(factValue(d, "download"))
+    return down === "" ? "" : Words.fill(Words.t("taskManager.netDown", "%1 down"), [down])
+  }
+  if (d.kind === "fans") return deviceLine(d)
+  return percentWhole(d.value)
+}
+
+// Where the summary window goes until it is moved: the corner
+// picture-in-picture's pop-outs use, as far from the edges.
+var SUMMARY_PLACE = { right: true, bottom: true, dx: 40, dy: 40 }
+
+function positive(n) { return typeof n === "number" && isFinite(n) && n > 0 }
+
+// The kept place and sizes, from the text of summary.json. A size is kept
+// only once it was changed by hand: null is the window's own.
+function summaryFrom(text) {
+  var o = parse(text)
+  function size(s) { return s && positive(s.width) && positive(s.height) ? { width: s.width, height: s.height } : null }
+  var p = o.place
+  var whole = p && typeof p.right === "boolean" && typeof p.bottom === "boolean" && isFinite(p.dx) && isFinite(p.dy)
+    && typeof p.dx === "number" && typeof p.dy === "number"
+  return { place: whole ? { right: p.right, bottom: p.bottom, dx: p.dx, dy: p.dy } : SUMMARY_PLACE, list: size(o.list), graph: size(o.graph) }
+}
+
+// A monitor of `hyprctl -j monitors` in the layout's pixels: all of it, and
+// the part the bar leaves free (`reserved`: left, top, right, bottom).
+function monitorArea(m) {
+  var w = Math.round(m.width / m.scale), h = Math.round(m.height / m.scale)
+  if ((m.transform || 0) % 2 === 1) { var t = w; w = h; h = t }
+  var r = m.reserved || [0, 0, 0, 0]
+  return { x: m.x, y: m.y, width: w, height: h,
+    free: { x: m.x + r[0], y: m.y + r[1], width: w - r[0] - r[2], height: h - r[1] - r[3] } }
+}
+
+// A window's place as its distance from the nearest corner of its monitor,
+// so that it keeps its corner on a monitor of another size.
+function placeOf(rect, area) {
+  var right = rect.x + rect.width / 2 > area.x + area.width / 2
+  var bottom = rect.y + rect.height / 2 > area.y + area.height / 2
+  return { right: right, bottom: bottom,
+    dx: right ? area.x + area.width - rect.x - rect.width : rect.x - area.x,
+    dy: bottom ? area.y + area.height - rect.y - rect.height : rect.y - area.y }
+}
+
+// That place on a monitor, inside the part the bar leaves free.
+function rectAt(place, size, area) {
+  var x = place.right ? area.x + area.width - place.dx - size.width : area.x + place.dx
+  var y = place.bottom ? area.y + area.height - place.dy - size.height : area.y + place.dy
+  var f = area.free
+  return { x: Math.round(Math.max(f.x, Math.min(x, f.x + f.width - size.width))),
+    y: Math.round(Math.max(f.y, Math.min(y, f.y + f.height - size.height))), width: size.width, height: size.height }
+}
+
 function nonEmpty(s) {
   return s !== "" && s !== undefined && s !== null
 }
@@ -403,4 +496,6 @@ if (typeof module !== "undefined")
     netRate: netRate, sum: sum, cell: cell, total: total, split: split, tintStep: tintStep, verdictResource: verdictResource,
     verdictText: verdictText, verdictColumn: verdictColumn, graceMs: graceMs, endingState: endingState, stateWord: stateWord,
     groupName: groupName, columnName: columnName, columns: columns, uptime: uptime, fact: fact, deviceLine: deviceLine,
+    headline: headline, graphSeries: graphSeries, factValue: factValue, ceilingFor: ceilingFor, summaryFigure: summaryFigure,
+    summaryFrom: summaryFrom, monitorArea: monitorArea, placeOf: placeOf, rectAt: rectAt,
     serviceStatus: serviceStatus, serviceStarts: serviceStarts, serviceMenu: serviceMenu, parse: parse }

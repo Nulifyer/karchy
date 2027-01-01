@@ -81,6 +81,13 @@ void Sampler::setNetworkPerApp(bool v) {
   Q_EMIT networkPerAppChanged();
 }
 
+void Sampler::setDevicesOnly(bool v) {
+  if (m_devicesOnly == v) return;
+  m_devicesOnly = v;
+  QMetaObject::invokeMethod(m_reader, [r = m_reader, v] { r->setDevicesOnly(v); }, Qt::QueuedConnection);
+  Q_EMIT devicesOnlyChanged();
+}
+
 void Sampler::setWindows(const QVariantList &v) {
   m_windows = v;
   QVector<WindowInfo> list;
@@ -108,7 +115,7 @@ void Sampler::sampled(const SnapshotPtr &snapshot) {
   const double now = this->now();
   if (m_tick > 0) m_interval = std::clamp(now - m_arrivedAt, 250.0, 2000.0);
   m_arrivedAt = now;
-  m_units->setSnapshot(snapshot);
+  if (snapshot->unitsRead) m_units->setSnapshot(snapshot);
   m_devices->setDevices(snapshot->devices);
   m_tick++;
   Q_EMIT tickChanged();

@@ -82,6 +82,9 @@ struct Available {
 
 struct Snapshot {
   QVector<UnitData> units;
+  // False for a reading of the devices alone: `units` is then empty because
+  // nothing looked, not because nothing runs.
+  bool unitsRead = true;
   QVector<DeviceData> devices;
   // The newest value of each history series (none on the first reading).
   QVector<QPair<QString, double>> series;

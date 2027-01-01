@@ -934,6 +934,9 @@ local function titlebars()
   for class, own in pairs(M.OWN_TITLEBAR_BY_CLASS) do
     o.window({ class = class }, { ["hyprbars:no_bar"] = own })
   end
+  -- Task manager's summary view is dragged by any part of it, and has its
+  -- buttons under the pointer.
+  o.window({ class = "^karchy-shell$", title = "^Task manager summary$" }, { ["hyprbars:no_bar"] = true })
 end
 
 -- How much room a titlebar takes above its window: nothing while the plugin

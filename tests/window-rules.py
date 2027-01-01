@@ -112,6 +112,9 @@ for cls, title, want in [
     # A game is Steam's, not a window of Steam.
     ("steam_app_1", "A game", "tiles"),
     ("brave-origin", "Picture-in-picture", "pinned"),
+    # Task manager is a window like the others; its summary view stays in front.
+    ("karchy-shell", "Task manager", "tiles"),
+    ("karchy-shell", "Task manager summary", "pinned"),
 ]:
     eq(kind(cls, title), want, f"{cls} titled {title!r}")
 

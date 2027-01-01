@@ -187,6 +187,18 @@ void Reader::setNetworkPerApp(bool on) {
   else stopNethogs();
 }
 
+void Reader::setDevicesOnly(bool on) {
+  if (m_devicesOnly == on) return;
+  m_devicesOnly = on;
+  if (on || !m_timer.isActive()) return;
+  // The units are wanted again: soon, but not so soon after the last reading
+  // that the devices' rates come from a few milliseconds. Their own figures
+  // need a second reading, 250 ms later.
+  const double since = double(m_clock.nsecsElapsed()) / 1e6 - m_lastReal;
+  m_soon = true;
+  m_timer.start(std::max(0, 250 - int(since)));
+}
+
 void Reader::setWindows(const QVector<WindowInfo> &windows) { m_windows = windows; }
 
 void Reader::setDetail(const QStringList &unitKeys) {
@@ -232,7 +244,8 @@ void Reader::scheduleNext() {
   if (!(m_active || m_recording)) return;
   // The first two readings 250 ms apart, so figures that need two readings
   // show at once; then one a second.
-  m_timer.start(m_readingsSinceStart == 1 ? 250 : 1000);
+  m_timer.start(m_readingsSinceStart == 1 || m_soon ? 250 : 1000);
+  m_soon = false;
 }
 
 // ---------------------------------------------------------------------------
@@ -555,11 +568,18 @@ void Reader::read(double dtOverride) {
     cardInfo << card;
   }
 
-  // Units.
+  // The devices alone need no process read, except where the graphics card's
+  // use is added up from the processes' DRM handles.
+  s.unitsRead = !m_devicesOnly;
+  for (const Card &card : std::as_const(cardInfo))
+    if (fdinfoDrivers.contains(card.driver) && card.driver != QLatin1String("amdgpu")) s.unitsRead = true;
+
+  // Units. Not read, they and their processes are forgotten below, so the
+  // first reading that has them again starts from no earlier figure.
   m_leaves.clear();
   m_rootPids.clear();
   m_pidLeaf.clear();
-  {
+  if (s.unitsRead) {
     QVector<int> rootPids;
     kt::rooted(m_path, "/sys/fs/cgroup/cgroup.procs");
     qsizetype len = kt::readFile(m_path.constData(), m_buf);
@@ -573,8 +593,8 @@ void Reader::read(double dtOverride) {
       while (p < end && *p == '\n') p++;
     }
     m_rootPids = rootPids;
+    walk(QByteArray(), 0, false);
   }
-  walk(QByteArray(), 0, false);
   for (int i = 0; i < m_leaves.size(); i++)
     for (int pid : std::as_const(m_leaves[i].pids)) m_pidLeaf.insert(pid, i);
 
@@ -949,6 +969,7 @@ void Reader::read(double dtOverride) {
     }
   }
 
+  if (!s.unitsRead) processes = threads = -1;
   readDevices(s, perCore, cached, swapTotal, swapFree, compressed, processes, threads);
 
   // GPUs.
@@ -1045,8 +1066,10 @@ void Reader::read(double dtOverride) {
   kt::rooted(m_path, "/usr/bin/nethogs");
   s.available.networkPerApp = access(m_path.constData(), X_OK) == 0;
   s.available.gpuPerApp = m_gpuPerAppSeen;
+  if (s.unitsRead) m_diskPerApp = false;
   for (const UnitData &u : std::as_const(s.units))
-    if (u.diskRead >= 0 || (!rates && u.mine)) s.available.diskPerApp = true;
+    if (u.diskRead >= 0 || (!rates && u.mine)) m_diskPerApp = true;
+  s.available.diskPerApp = m_diskPerApp;
 
   // Recording on pressure stops after 10 calm seconds.
   if (m_recording) {
