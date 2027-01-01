@@ -48,6 +48,15 @@ case "$1 $2" in
   "release upload")
     release=$3
     shift 3
+    # As gh does: every old file goes before any new one is uploaded.
+    for file in "$@"; do rm -f "$FAKE/assets/$release/${file##*/}"; done
+    # $FAKE/refuse: "<name> <times>", a file GitHub answers with a 500.
+    read -r refused times < <(cat "$FAKE/refuse" 2>/dev/null)
+    if ((${times:-0} > 0)) && [[ " ${*##*/} " == *" $refused "* ]]; then
+      echo "$refused $((times - 1))" >"$FAKE/refuse"
+      echo "HTTP 500" >&2
+      exit 1
+    fi
     for file in "$@"; do
       [[ $file == --clobber ]] && continue
       cp "$file" "$FAKE/assets/$release/"
@@ -185,6 +194,42 @@ check "a package whose signature no longer fits is signed again" "$(good $a)" go
 hasnt "a link among the files is not uploaded" "$(uploaded)" "evil"
 check "or signed" "$(find out/repo-nightly -name 'evil*.sig' | wc -l)" 0
 rm -f out/repo-nightly/evil-1-any.pkg.tar.zst
+
+# --- GitHub fails in the middle of an upload ------------------------------------
+live=$FAKE/assets/repo-nightly
+echo "write a-1-any.pkg.tar.zst again
+write karchy.versions a-again" >"$FAKE/plan"
+echo "karchy.db 1" >"$FAKE/refuse"
+out=$(run nightly); status=$?
+check "an upload GitHub refuses once is tried again" "$status" 0
+check "and the database is there, signed" "$(good "$live/karchy.db")" good
+check "karchy.versions follows the database" \
+  "$(grep -xE 'karchy\.db|karchy\.versions' "$FAKE/uploaded" | paste -sd" ")" "karchy.db karchy.versions"
+echo "write a-1-any.pkg.tar.zst more
+write karchy.versions a-more" >"$FAKE/plan"
+echo "karchy.db 4" >"$FAKE/refuse"
+out=$(run nightly); status=$?
+check "one it keeps refusing fails the job" "$status" 1
+has "and it says so" "$out" "karchy.db couldn't be uploaded to repo-nightly, 4 tries"
+check "only that file is missing" "$(cd "$live" && printf '%s\n' karchy.db* karchy.files* | paste -sd" ")" \
+  "karchy.db.sig karchy.db.tar.gz karchy.db.tar.gz.sig karchy.files karchy.files.sig karchy.files.tar.gz karchy.files.tar.gz.sig"
+check "karchy.versions still says what the database holds" "$(<"$live/karchy.versions")" a-again
+: >"$FAKE/plan"
+out=$(run nightly); status=$?
+check "the next run succeeds with nothing to build" "$status" 0
+has "and says what it puts back" "$out" "repo-nightly lacks karchy.db;"
+check "the database is back" "$(good "$live/karchy.db") $(cmp "$live/karchy.db" "$live/karchy.db.tar.gz" && echo same)" "good same"
+rm "$live"/karchy.db*
+out=$(run nightly)
+check "a database lost under every name comes back from karchy.files" \
+  "$(good "$live/karchy.db") $(cmp "$live/karchy.db" "$live/karchy.files" && echo same)" "good same"
+rm "$live"/karchy.db* "$live"/karchy.files*
+out=$(stage fetch nightly); status=$?
+check "packages with no database at all stop the run" "$status" 1
+has "and it says so" "$out" "has packages and no copy of karchy.db to restore"
+cp out/repo-nightly/*.pkg.tar.zst "$live/" 2>/dev/null
+date +%s%N | tee "$live/karchy.db.tar.gz" >"$live/karchy.files.tar.gz"
+out=$(run nightly)
 
 # --- Nothing to do ------------------------------------------------------------
 git checkout -q --detach "$c2"

@@ -36,6 +36,12 @@
 # new or changed files are uploaded: packages and their signatures first, the
 # database last, so the published database never names a package that isn't
 # there yet. Packages the database no longer lists are deleted afterwards.
+# GitHub can't replace a file in one step (gh deletes the old one, then uploads),
+# so the database and what follows it go one file at a time, each tried again:
+# a run that fails there leaves at most one of them missing, and the next
+# fetch puts it back from its copy. karchy.versions, which says what needs no
+# rebuild, follows the database, so a run after a failed one builds what the
+# database lacks.
 # A channel already ahead of the version is left alone, as is nightly when it
 # already holds the commit. The tag repo-<channel> is then moved to the
 # commit published.
@@ -82,6 +88,34 @@ stop_if_done() {
   [[ -e $state/done ]] || return 0
   echo "publish: $(<"$state/done")"
   exit 0
+}
+
+# A database file an interrupted upload left out is put back from its copy, and
+# uploaded again with this run. karchy.files names the same packages as
+# karchy.db, with their files as well, so it can stand in for it. Without this
+# the build would start an empty database and name only what it built. (No
+# karchy.versions: a first publish that never got as far as a database.)
+restore_database() {
+  [[ -f $repo/karchy.versions ]] || return 0
+  local db name copy lost=()
+  for name in karchy.db karchy.files; do
+    for copy in "$name" "$name.sig" "$name.tar.gz" "$name.tar.gz.sig"; do
+      [[ -e $repo/$copy ]] || lost+=("$copy")
+    done
+  done
+  ((${#lost[@]} > 0)) || return 0
+  echo "publish: $release lacks ${lost[*]}; putting back what an interrupted upload left out"
+  for db in karchy.db karchy.files; do
+    [[ -f $repo/$db.tar.gz ]] && continue
+    for copy in "$db" karchy.files.tar.gz karchy.files; do
+      [[ -f $repo/$copy ]] || continue
+      cp "$repo/$copy" "$repo/$db.tar.gz"
+      break
+    done
+    [[ -f $repo/$db.tar.gz ]] || { echo "publish: $release has packages and no copy of $db to restore" >&2; exit 1; }
+  done
+  # Not "there before", so the release stage uploads them under every name.
+  sed -i -E '/  karchy\.(db|files)(\.tar\.gz)?(\.sig)?$/d' "$state/before"
 }
 
 fetch() {
@@ -142,6 +176,7 @@ fetch() {
   for file in "$repo"/*; do
     [[ -f $file && ! -L $file ]] && printf '%s  %s\n' "$(sha256sum "$file" | cut -d' ' -f1)" "${file##*/}"
   done >"$state/before"
+  restore_database
 
   if [[ $native_only == "true" ]]; then
     [[ -n $current ]] || nothing_to_do "$channel has no release yet; nothing to rebuild"
@@ -185,6 +220,20 @@ sign() {
   gpg --batch --yes --detach-sign --no-armor --local-user "$KARCHY_SIGNING_KEY_ID" --output "$file.sig" "$file"
 }
 
+# Upload FILES in place of the release's, tried again when GitHub fails: gh has
+# deleted the old ones by then.
+upload() {
+  local try
+  for try in 1 2 3 4; do
+    gh release upload "$release" "$@" --clobber && return 0
+    ((try < 4)) || break
+    echo "publish: GitHub didn't take the upload; trying again in $((try * 15)) s" >&2
+    sleep $((try * 15))
+  done
+  echo "publish: ${*##*/} couldn't be uploaded to $release, 4 tries" >&2
+  return 1
+}
+
 publish() {
   : "${GH_TOKEN:?the workflow token is not set}"
   : "${KARCHY_SIGNING_KEY:?the KARCHY_SIGNING_KEY secret is not set}"
@@ -207,42 +256,46 @@ publish() {
     printf '%s %s\n' "$(date -u +%FT%TZ)" "$commit" >>"$repo/history"
   fi
 
-  # Upload new and changed files: packages first, the database, the release file
-  # and nightly's history last. Plain files only: a link among them could
-  # point anywhere.
-  local -A before=()
+  # Upload new and changed files: packages first, then the database, then
+  # karchy.versions, the release file and nightly's history. Plain files only:
+  # a link among them could point anywhere.
+  local -A before=() changed=()
   while read -r sum name; do
     before[$name]=$sum
   done <"$state/before"
-  local upload late=()
-  upload=$(mktemp -d)
+  local first=() staged end
   for file in "$repo"/*; do
     name=${file##*/}
     [[ -f $file && ! -L $file ]] || continue
     sum=$(sha256sum "$file" | cut -d' ' -f1)
     [[ ${before[$name]:-} == "$sum" ]] && continue
     case "$name" in
-      karchy.db* | karchy.files* | release | history) late+=("$name") ;;
-      *) cp "$file" "$upload/$name" ;;
+      karchy.db* | karchy.files* | karchy.versions | release | history) changed[$name]=1 ;;
+      *) first+=("$file") ;;
     esac
   done
-  if compgen -G "$upload/*" >/dev/null; then
-    gh release upload "$release" "$upload"/* --clobber
-  fi
-  if ((${#late[@]} > 0)); then
-    rm -rf "$upload" && mkdir "$upload"
-    for name in "${late[@]}"; do cp "$repo/$name" "$upload/$name"; done
+  ((${#first[@]} == 0)) || upload "${first[@]}"
+  staged=$(mktemp -d)
+  for db in karchy.db karchy.files; do
     # pacman reads karchy.db and karchy.db.sig: publish copies under those names.
-    for db in karchy.db karchy.files; do
-      [[ -f $repo/$db.tar.gz ]] && cp "$repo/$db.tar.gz" "$upload/$db"
-      [[ -f $repo/$db.tar.gz.sig ]] && cp "$repo/$db.tar.gz.sig" "$upload/$db.sig"
+    for name in "$db" "$db.tar.gz"; do
+      for end in "" .sig; do
+        [[ -n ${changed[$db.tar.gz]:-}${changed[$db.tar.gz.sig]:-} && -f $repo/$db.tar.gz$end ]] || continue
+        cp "$repo/$db.tar.gz$end" "$staged/$name$end"
+        upload "$staged/$name$end"
+      done
     done
-    gh release upload "$release" "$upload"/* --clobber
-  fi
+  done
+  for name in karchy.versions release history; do
+    [[ -z ${changed[$name]:-} ]] || upload "$repo/$name"
+  done
+  rm -rf "$staged"
 
   # Packages the database dropped.
   local asset
   while read -r asset; do
+    # pacman's names for the database: here at most links, which may be missing.
+    [[ $asset =~ ^karchy\.(db|files)(\.sig)?$ ]] && continue
     [[ -e $repo/$asset ]] || gh release delete-asset "$release" "$asset" --yes
   done < <(gh release view "$release" --json assets --jq '.assets[].name')
 

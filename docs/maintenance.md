@@ -170,7 +170,7 @@ The issues the automation opens, each with the same four lines (what happened, w
 | Issue | What it means | What to do | It closes |
 | --- | --- | --- | --- |
 | Checks failed on main | Nightly stays at the commit it holds | Fix what failed and push; re-run the failed jobs when the cause is outside karchy | By itself, when checks pass on main |
-| Release failed: nightly | Nightly stays at the commit it holds | Fix the cause on main; re-run the failed jobs when the cause is outside karchy | By itself, when a nightly run succeeds |
+| Release failed: nightly | Nightly stays at the commit it holds | Fix the cause on main; re-run the failed jobs when the cause is outside karchy (a run also puts back a database file that an interrupted upload left out) | By itself, when a nightly run succeeds |
 | Release failed: the daily rebuild | The native packages keep yesterday's builds | Nothing, unless an Arch update broke the build | By itself, at the next daily run that succeeds |
 | Release failed: vX.Y.Z | The tag is not published; stable stays where it is | Held: close the holding issue and re-run the failed jobs. Otherwise fix the cause and re-run | By itself, when the tag's run succeeds |
 | Promotion to stable is waiting | Stable stays at its version: the candidate's checks have not passed | Nothing when main has a newer commit that passes; "Promote now" to release a commit today | By itself, at the next promotion |
