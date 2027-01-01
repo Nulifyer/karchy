@@ -282,6 +282,10 @@ package() {
   # password. Its drop-ins sort after karchy-laptop's (30) and karchy-nvidia's
   # (40), and before a file the user numbers higher.
   install -Dm755 power/power-settings "$pkgdir/usr/lib/karchy/power-settings"
+  # Sleep anyway, past an app that keeps the computer awake (D-388).
+  install -Dm755 power/sleep-anyway "$pkgdir/usr/lib/karchy/sleep-anyway"
+  install -Dm644 polkit/actions/org.karchy.sleep-anyway.policy \
+    "$pkgdir/usr/share/polkit-1/actions/org.karchy.sleep-anyway.policy"
   # A screen the idle service dimmed is put back before systemd-backlight
   # saves its level, and a dimming left from an earlier boot is undone
   # (D-172): root's helper, its unit beside every systemd-backlight instance,

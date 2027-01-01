@@ -1,7 +1,7 @@
 #!/bin/bash
 # The root helpers a person reaches through pkexec, attacked (D-337): the
 # ones polkit runs without a password at the computer (account-profile,
-# locale-generate, wireguard-status, charge-limit, power-settings,
+# locale-generate, wireguard-status, sleep-anyway, charge-limit, power-settings,
 # storage-settings, karchy-vpn's control) and the others a caller can start
 # with arguments of its own (the browsers' theme policy, a VM guest's shared
 # folder mount), each given what a hostile program in the person's session
@@ -43,6 +43,7 @@ helper system/users/account-profile lib.up/karchy/account-profile
 helper system/datetime/locale-generate lib.up/karchy/locale-generate
 helper system/datetime/locale-time-names lib.up/karchy/locale-time-names
 helper system/network/wireguard-status lib.up/karchy/wireguard-status
+helper system/power/sleep-anyway lib.up/karchy/sleep-anyway
 helper system/laptop/charge-limit lib.up/karchy/charge-limit
 helper system/power/power-settings lib.up/karchy/power-settings
 helper system/storage/storage-settings lib.up/karchy/storage-settings
@@ -130,6 +131,13 @@ if [[ $2 == all || $2 == wg0 ]]; then
 fi
 echo "Unable to access interface: No such device" >&2
 exit 1
+STUB
+# systemd-inhibit: logind's locks are /run/t/locks; anything else is the real one.
+cp /usr/bin/systemd-inhibit "$S/bin.up/systemd-inhibit.real"
+stub systemd-inhibit <<'STUB'
+#!/bin/bash
+[[ $1 == --list ]] && exec cat /run/t/locks
+exec /usr/bin/systemd-inhibit.real "$@"
 STUB
 # mount, findmnt, mountpoint: a mount table in /run/t/mounts. With
 # /run/t/swap, a mount lands where that file says, as when a folder on the
@@ -375,6 +383,31 @@ for name in "${hostile[@]}" wg0aaaaaaaaaaaaa ".wg0" "wg0/x" "wg 0" "wg0&x"; do
   refused "wireguard-status: '${name:0:40}'" $none pk 1000 $W "$name"
 done
 refused "wireguard-status: an extra argument" $none pk 1000 $W wg0 dump
+
+# ---------------------------------------------------------- sleep-anyway
+A=/usr/lib/karchy/sleep-anyway
+held() { printf '{"who":"x","uid":%s,"user":"x","pid":1,"comm":"x","what":"%s","why":"x","mode":"block"}' "$1" "$2"; }
+echo "[$(held 1000 sleep)]" >/run/t/locks
+rm -f /run/t/log
+pk 1000 $A sleep
+is "sleep-anyway: past the caller's own app" "$(acted)" "systemctl sleep --check-inhibitors=no"
+for word in "${hostile[@]}" poweroff reboot Sleep "sleep --force" $'sleep\npoweroff' sleep.target hybrid-sleep; do
+  refused "sleep-anyway: '${word:0:40}'" $none pk 1000 $A "$word"
+done
+refused "sleep-anyway: a second argument" $none pk 1000 $A sleep poweroff
+refused "sleep-anyway: another person's app" $none pk 1001 $A sleep
+refused "sleep-anyway: no PKEXEC_UID" $none asroot $A sleep
+for uid in "" -1 "1000 or true" '1000) or (true' ada; do
+  refused "sleep-anyway: PKEXEC_UID='$uid'" $none pk "$uid" $A sleep
+done
+for lock in "$(held 0 sleep)" "$(held 1000 shutdown:sleep)" "$(held 1000 idle:sleep:shutdown)"; do
+  echo "[$(held 1000 sleep),$lock]" >/run/t/locks
+  refused "sleep-anyway: a lock it may not pass ($(jq -r '"\(.uid) \(.what)"' <<<"$lock"))" $none pk 1000 $A sleep
+done
+echo "not json" >/run/t/locks
+refused "sleep-anyway: an answer that isn't a list" $none pk 1000 $A sleep
+rm -f /run/t/locks
+refused "sleep-anyway: logind doesn't answer" $none pk 1000 $A sleep
 
 # ---------------------------------------------------------- charge-limit
 C=/usr/lib/karchy/charge-limit

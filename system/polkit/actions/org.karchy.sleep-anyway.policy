@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Sleeping past an app that keeps the computer awake (D-388). karchy-system
+  runs /usr/lib/karchy/sleep-anyway through pkexec once the person chose
+  "Sleep anyway", and pkexec picks this action by the exec.path below. The
+  helper goes only past locks of the caller's own account, whose programs the
+  caller could end anyway, so the person at the computer needs no password.
+  Remote and inactive sessions are refused.
+-->
+<policyconfig>
+  <vendor>karchy</vendor>
+  <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
+
+  <action id="org.karchy.sleep-anyway">
+    <description>Sleep while an app keeps the computer awake</description>
+    <message>Put the computer to sleep while one of your apps is keeping it awake.</message>
+    <icon_name>system-suspend</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/sleep-anyway</annotate>
+  </action>
+</policyconfig>

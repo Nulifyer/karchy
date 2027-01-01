@@ -27,6 +27,13 @@
 # running too it is one question: the install's, saying who else is in.
 # Both are asked before any window closes.
 #
+# Sleep and hibernate also ask while an app keeps the computer awake (D-388):
+# logind refuses both while a program holds a block inhibitor for sleep, as T3
+# Code does while its agents work. The question names the app, and going ahead
+# needs no password when the locks are the person's own
+# (/usr/lib/karchy/sleep-anyway); past root's or another account's, logind
+# asks for the administrator's.
+#
 # Sign out, restart and shut down then ask every window to close. An app
 # that keeps one open (asking to save its work) stops them with a question
 # naming it, as Windows does: "… anyway" or Cancel.
@@ -86,7 +93,7 @@ exit_message() {
 }
 
 notify_failure() {
-  local title body
+  local title body apps=""
   case $action in
     logout)
       title=$(karchy-i18n system.logoutFailed)
@@ -102,7 +109,14 @@ notify_failure() {
       ;;
     suspend | sleep | hibernate)
       title=$(karchy-i18n "system.${words}Failed")
-      body=$(karchy-i18n system.sleepRetry)
+      # An app that began to keep the computer awake since the question, or
+      # while an install was waited for: Sleep asks about it.
+      [[ $past_apps == "true" ]] || apps=$(keeping_awake | cut -f2 | awk '!seen[$0]++')
+      if [[ -n $apps ]]; then
+        body=$(karchy-i18n --count "$(grep -c . <<<"$apps")" "system.keepingAwakeRetry${words^}" "$(people "$apps")")
+      else
+        body=$(karchy-i18n system.sleepRetry)
+      fi
       ;;
   esac
   karchy-notification-send -g system.power -u critical "$title" "$body"
@@ -218,6 +232,48 @@ people() {
   esac
 }
 
+# The apps that make logind refuse sleep, one lock a line: the account's
+# number, the app's name and its reason (empty when it gave none). A lock that
+# holds shutdown too is an install's, which karchy-system-installing lists.
+# The app wrote the words, so they are kept to one line of a sensible length.
+keeping_awake() {
+  systemd-inhibit --list --json=short --mode=block 2>/dev/null |
+    jq -r 'def words: gsub("[[:cntrl:]]+"; " ") | if length > 60 then .[:59] + "…" else . end;
+      .[] | (.what | split(":")) as $what
+      | select(($what | index("sleep")) and ($what | index("shutdown") | not))
+      | [(.uid | tostring), (.who | words), (if .why == "Unknown reason" then "" else .why | words end)] | @tsv' 2>/dev/null
+}
+
+# Whether every lock in $1 (keeping_awake's lines) is the caller's own.
+all_own() {
+  ! cut -f1 <<<"$1" | grep -qvx "$(id -u)"
+}
+
+# Asks whether to sleep though the apps in $1 (keeping_awake's lines) keep the
+# computer awake. Fails for Cancel.
+sleep_past() {
+  local locks=$1 apps reason count prompt choice sleep_anyway detail
+  apps=$(cut -f2 <<<"$locks" | awk '!seen[$0]++')
+  count=$(grep -c . <<<"$apps")
+  reason=$(cut -f3 <<<"$locks" | awk 'NF && !seen[$0]++')
+  if ((count == 1)) && [[ -n $reason && $reason != *$'\n'* ]]; then
+    prompt=$(karchy-i18n system.keepingAwakeReason "$apps" "$reason")
+  else
+    prompt=$(karchy-i18n --count "$count" system.keepingAwake "$(people "$apps")")
+  fi
+  if all_own "$locks"; then
+    detail=$(karchy-i18n --count "$count" system.keepingAwakeDetail)
+  else
+    detail=$(karchy-i18n --count "$count" system.keepingAwakePassword)
+  fi
+  sleep_anyway=$(karchy-i18n "system.${words}SignedInAnyway")
+  choice=$(karchy-menu-select "$prompt" \
+    "$icon	$sleep_anyway	$detail" \
+    "ui.close	$(karchy-i18n system.dontStop)" \
+    -- --width 520) || return 1
+  [[ ${choice%%$'\t'*} == "$sleep_anyway" ]]
+}
+
 # The question, in the menu the action came from. Prints wait, now, go or
 # nothing (called off).
 ask() {
@@ -289,7 +345,24 @@ if [[ $action == "firmware-setup" && -z ${2:-} ]] && ! firmware_setup_available;
   exit 1
 fi
 
-case ${2:-} in
+mode=${2:-}
+past_apps=false
+if [[ $mode == "--past-apps" ]]; then
+  # Sleep anyway: past the apps that keep the computer awake now. None left is
+  # a plain sleep, and a lock of another account's needs the password.
+  mode=--execute
+  past_apps=true
+  locks=$(keeping_awake)
+  if [[ -n $locks ]]; then
+    if all_own "$locks"; then
+      command=(pkexec /usr/lib/karchy/sleep-anyway "$action")
+    else
+      mode=--anyway
+    fi
+  fi
+fi
+
+case $mode in
   --available)
     [[ $action == "firmware-setup" ]] && firmware_setup_available
     exit
@@ -301,7 +374,7 @@ case ${2:-} in
     ;;
   --execute | --anyway)
     anyway=false
-    if [[ ${2:-} == "--anyway" && $action != "logout" ]]; then
+    if [[ $mode == "--anyway" && $action != "logout" ]]; then
       # Past the install's inhibitor: logind asks for the password (polkit).
       command+=(--check-inhibitors=no)
       anyway=true
@@ -323,9 +396,10 @@ case ${2:-} in
       exit "$status"
     fi
     ;;
-  --after-installs)
+  --after-installs | --after-installs-past-apps)
     karchy-system-installing wait
     karchy-shell -q notifications withdraw "$(karchy-i18n "system.${words}Pending")" >/dev/null 2>&1 || true
+    [[ $mode == "--after-installs-past-apps" ]] && exec "$0" "$action" --past-apps
     exec "$0" "$action" --execute
     ;;
   "")
@@ -342,7 +416,18 @@ case ${2:-} in
         *) exit 130 ;;
       esac
     fi
-    if [[ $mode == "--after-installs" ]]; then
+    # Now anyway already goes past every lock, with the password.
+    if [[ $words == "suspend" || $words == "hibernate" ]] && [[ $mode != "--anyway" && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+      locks=$(keeping_awake)
+      if [[ -n $locks ]]; then
+        sleep_past "$locks" || exit 130
+        case $mode in
+          --after-installs) mode=--after-installs-past-apps ;;
+          *) mode=--past-apps ;;
+        esac
+      fi
+    fi
+    if [[ $mode == "--after-installs"* ]]; then
       # One waiting request at a time: the newest replaces it.
       systemctl --user stop "$pending_unit.service" 2>/dev/null || true
       run_detached "$mode" --unit="$pending_unit"

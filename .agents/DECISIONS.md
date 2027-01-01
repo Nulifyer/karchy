@@ -353,6 +353,7 @@ A new decision takes the next free D-number (after D-387) and one line here with
 - D-385: Files' search box reads words, patterns and paths, ranks best match first, and looks in cache folders last
 - D-386: A toast answers what the person just did, a notification tells them what they didn't know; Caps Lock and Num Lock show a toast, Caps Lock also a bar icon (amends D-112)
 - D-387: A screenshot is copied and opens in the editor, Esc keeps the edited picture on the clipboard, and only Save writes a file (amends D-34)
+- D-388: Sleep and Hibernate name an app that keeps the computer awake and offer "Sleep anyway", without a password past the person's own apps
 
 ## Open decisions
 

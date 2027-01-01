@@ -75,6 +75,8 @@ cat >"$stubs/systemd-run" <<'STUB'
 #!/bin/bash
 echo "run: ${*: -1}" >>"$LOG"
 STUB
+# No app keeps the computer awake (tests/system-sleep-anyway.sh has those).
+printf '#!/bin/bash\necho "[]"\n' >"$stubs/systemd-inhibit"
 for cmd in karchy-notification-send systemctl; do
   printf '#!/bin/bash\necho "%s $*" >>"$LOG"\n' "$cmd" >"$stubs/$cmd"
 done

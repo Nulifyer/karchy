@@ -258,6 +258,8 @@ jobs:
         run: tests/system-signed-in.sh
       - name: A restart closes every window in one call to Hyprland and looks up a message only to show it
         run: tests/system-exit.sh
+      - name: Sleep asks while an app keeps the computer awake, and root's helper goes past the person's own apps alone (D-388)
+        run: tests/system-sleep-anyway.sh
       - name: A standard user's theme change asks for no administrator (D-201)
         run: tests/theme-browser-policy.sh
       - name: Browsers run with Memory Saver on a computer with 8 GB of memory or less, and not with more

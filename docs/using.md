@@ -147,6 +147,8 @@ When an update needs a restart, it asks at the end whether to restart now. After
 
 While an update or an install from Quick install runs, Restart, Shut down, Sign out, Sleep and Hibernate ask first: when it's done, now anyway, or cancel.
 
+While an app keeps the computer awake (T3 Code does while its agents work), Sleep and Hibernate name it and ask first: **Sleep anyway** pauses its work until the computer wakes.
+
 karchy says so when its own updates stop reaching the computer, so a computer left alone never falls behind unnoticed. Each is a notification once and a note in the Updates window until it ends:
 
 - **"karchy's updates have stopped arriving"**: your channel has published nothing for 14 days. Updates from Arch keep arriving; karchy's own resume once the channel publishes again. **Open build status** shows karchy's builds on GitHub.

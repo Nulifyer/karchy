@@ -1214,6 +1214,27 @@
     "one": "%1, and %2 more",
     "other": "%1, and %2 more"
   },
+  "system.keepingAwake": {
+    "one": "%1 is keeping the computer awake",
+    "other": "%1 are keeping the computer awake"
+  },
+  "system.keepingAwakeDetail": {
+    "one": "Its work pauses until the computer wakes",
+    "other": "Their work pauses until the computer wakes"
+  },
+  "system.keepingAwakePassword": {
+    "one": "Its work pauses until the computer wakes. Asks for your password",
+    "other": "Their work pauses until the computer wakes. Asks for your password"
+  },
+  "system.keepingAwakeReason": "%1 is keeping the computer awake: %2",
+  "system.keepingAwakeRetryHibernate": {
+    "one": "%1 is keeping the computer awake. Choose Hibernate again to hibernate anyway.",
+    "other": "%1 are keeping the computer awake. Choose Hibernate again to hibernate anyway."
+  },
+  "system.keepingAwakeRetrySuspend": {
+    "one": "%1 is keeping the computer awake. Choose Sleep again to sleep anyway.",
+    "other": "%1 are keeping the computer awake. Choose Sleep again to sleep anyway."
+  },
   "system.logoutAnyway": "Sign out now anyway",
   "system.logoutPending": "Signing out when the install is done",
   "system.logoutWhenDone": "Sign out when it's done",
