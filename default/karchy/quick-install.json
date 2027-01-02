@@ -548,7 +548,7 @@
         "web",
         "browser"
       ],
-      "popularity": 0.81
+      "popularity": 0.97
     },
     {
       "id": "chromium",
@@ -701,7 +701,7 @@
         "web",
         "chrome"
       ],
-      "popularity": 2.7
+      "popularity": 3.0
     },
     {
       "id": "konqueror",
@@ -739,7 +739,7 @@
         "firefox",
         "privacy"
       ],
-      "popularity": 2.7
+      "popularity": 3.1
     },
     {
       "id": "lynx",
@@ -818,7 +818,7 @@
         "vim keys",
         "keyboard"
       ],
-      "popularity": 4.8
+      "popularity": 4.7
     },
     {
       "id": "tor-browser",
@@ -839,7 +839,7 @@
         "onion",
         "anonymous"
       ],
-      "popularity": 14.0
+      "popularity": 15.0
     },
     {
       "id": "ungoogled-chromium",
@@ -859,7 +859,7 @@
         "chrome",
         "privacy"
       ],
-      "popularity": 1.4
+      "popularity": 1.3
     },
     {
       "id": "vivaldi",
@@ -916,7 +916,7 @@
         "web",
         "firefox"
       ],
-      "popularity": 8.7
+      "popularity": 8.9
     },
     {
       "id": "claws-mail",
@@ -974,7 +974,7 @@
         "matrix",
         "chat"
       ],
-      "popularity": 9.2
+      "popularity": 9.3
     },
     {
       "id": "evolution",
@@ -993,7 +993,7 @@
         "mail",
         "outlook"
       ],
-      "popularity": 5.0
+      "popularity": 4.9
     },
     {
       "id": "fractal",
@@ -1011,7 +1011,7 @@
         "Matrix",
         "chat"
       ],
-      "popularity": 2.0
+      "popularity": 1.9
     },
     {
       "id": "gajim",
@@ -1050,7 +1050,7 @@
         "mail",
         "outlook"
       ],
-      "popularity": 3.0
+      "popularity": 2.9
     },
     {
       "id": "halloy",
@@ -1067,7 +1067,7 @@
       "keywords": [
         "IRC"
       ],
-      "popularity": 0.8
+      "popularity": 0.85
     },
     {
       "id": "kmail",
@@ -1103,7 +1103,7 @@
       "keywords": [
         "irc"
       ],
-      "popularity": 7.4
+      "popularity": 7.5
     },
     {
       "id": "mailspring",
@@ -1177,7 +1177,7 @@
         "matrix",
         "chat"
       ],
-      "popularity": 4.7
+      "popularity": 4.8
     },
     {
       "id": "neomutt",
@@ -1198,7 +1198,7 @@
         "mutt",
         "imap"
       ],
-      "popularity": 3.4
+      "popularity": 3.3
     },
     {
       "id": "polari",
@@ -1234,7 +1234,7 @@
         "mail",
         "outlook"
       ],
-      "popularity": 0.89
+      "popularity": 0.9
     },
     {
       "id": "bridge",
@@ -1333,7 +1333,7 @@
         "conference",
         "microsoft teams"
       ],
-      "popularity": 2.2
+      "popularity": 2.3
     },
     {
       "id": "teamspeak",
@@ -1413,7 +1413,7 @@
         "social",
         "microblog"
       ],
-      "popularity": 0.91
+      "popularity": 0.93
     },
     {
       "id": "vesktop",
@@ -1430,7 +1430,7 @@
       "keywords": [
         "discord"
       ],
-      "popularity": 5.1
+      "popularity": 5.3
     },
     {
       "id": "wechat",
@@ -1470,7 +1470,7 @@
         "irc",
         "terminal"
       ],
-      "popularity": 4.4
+      "popularity": 4.3
     },
     {
       "id": "zoom",
@@ -1531,7 +1531,7 @@
         "memory",
         "spaced repetition"
       ],
-      "popularity": 5.5
+      "popularity": 5.7
     },
     {
       "id": "atril",
@@ -1551,7 +1551,7 @@
         "pdf viewer",
         "document viewer"
       ],
-      "popularity": 2.1
+      "popularity": 2.0
     },
     {
       "id": "bookworm",
@@ -1631,7 +1631,7 @@
         "latex",
         "references"
       ],
-      "popularity": 0.67
+      "popularity": 0.69
     },
     {
       "id": "drawio",
@@ -1653,7 +1653,7 @@
         "visio",
         "diagrams.net"
       ],
-      "popularity": 3.2
+      "popularity": 3.3
     },
     {
       "id": "endeavour",
@@ -1889,7 +1889,7 @@
         "thesaurus",
         "spelling"
       ],
-      "popularity": 4.3
+      "popularity": 4.2
     },
     {
       "id": "gnome-notes",
@@ -2024,7 +2024,7 @@
         "plot",
         "chart"
       ],
-      "popularity": 0.73
+      "popularity": 0.75
     },
     {
       "id": "homebank",
@@ -2098,7 +2098,7 @@
         "calculator",
         "calc"
       ],
-      "popularity": 19.0
+      "popularity": 20.0
     },
     {
       "id": "kiwix",
@@ -2188,7 +2188,7 @@
         "ideas",
         "outline"
       ],
-      "popularity": 0.9
+      "popularity": 0.89
     },
     {
       "id": "newsflash",
@@ -2275,7 +2275,7 @@
       "setup": {
         "note": "Plain text and Markdown files open in it."
       },
-      "popularity": 0.08
+      "popularity": 0.1
     },
     {
       "id": "onlyoffice",
@@ -2342,7 +2342,7 @@
         "pdf reader",
         "pdf viewer"
       ],
-      "popularity": 0.39
+      "popularity": 0.43
     },
     {
       "id": "paperwork",
@@ -2384,7 +2384,7 @@
         "pages",
         "pdf editor"
       ],
-      "popularity": 6.3
+      "popularity": 6.4
     },
     {
       "id": "planify",
@@ -2489,7 +2489,7 @@
         "accounting",
         "finance"
       ],
-      "popularity": 1.0
+      "popularity": 0.99
     },
     {
       "id": "solanum",
@@ -2548,7 +2548,7 @@
         "terminal",
         "gtd"
       ],
-      "popularity": 2.5
+      "popularity": 2.4
     },
     {
       "id": "texstudio",
@@ -2595,7 +2595,7 @@
         "paper",
         "markup"
       ],
-      "popularity": 7.3
+      "popularity": 7.5
     },
     {
       "id": "wps-office",
@@ -2664,7 +2664,7 @@
         "pdf reader",
         "pdf viewer"
       ],
-      "popularity": 7.1
+      "popularity": 7.3
     },
     {
       "id": "zathura",
@@ -2707,7 +2707,7 @@
         "research",
         "papers"
       ],
-      "popularity": 1.8
+      "popularity": 2.0
     },
     {
       "id": "aegisub",
@@ -2729,7 +2729,7 @@
         "timing",
         "karaoke"
       ],
-      "popularity": 2.1
+      "popularity": 2.0
     },
     {
       "id": "amberol",
@@ -2786,7 +2786,7 @@
         "audio player",
         "mp3"
       ],
-      "popularity": 7.3
+      "popularity": 7.2
     },
     {
       "id": "audacity",
@@ -2826,7 +2826,7 @@
         "stream audio",
         "network audio"
       ],
-      "popularity": 0.72
+      "popularity": 0.73
     },
     {
       "id": "baka-mplayer",
@@ -2845,7 +2845,7 @@
         "media player",
         "movies"
       ],
-      "popularity": 0.82
+      "popularity": 0.8
     },
     {
       "id": "bambu-studio",
@@ -2867,7 +2867,7 @@
         "stl",
         "gcode"
       ],
-      "popularity": 0.8
+      "popularity": 0.79
     },
     {
       "id": "birdfont",
@@ -2903,7 +2903,7 @@
         "music production",
         "midi"
       ],
-      "popularity": 0.81
+      "popularity": 0.82
     },
     {
       "id": "blanket",
@@ -2922,7 +2922,7 @@
         "ambient",
         "focus"
       ],
-      "popularity": 4.2
+      "popularity": 4.3
     },
     {
       "id": "blender",
@@ -2984,7 +2984,7 @@
         "spectrum",
         "terminal"
       ],
-      "popularity": 16.0
+      "popularity": 17.0
     },
     {
       "id": "celluloid",
@@ -3082,7 +3082,7 @@
         "lightroom",
         "photos"
       ],
-      "popularity": 9.2
+      "popularity": 9.3
     },
     {
       "id": "davinci-resolve",
@@ -3141,7 +3141,7 @@
         "photos",
         "photo manager"
       ],
-      "popularity": 6.8
+      "popularity": 6.9
     },
     {
       "id": "dragon-player",
@@ -3179,7 +3179,7 @@
         "id3",
         "mp3 tags"
       ],
-      "popularity": 0.9
+      "popularity": 0.92
     },
     {
       "id": "easyeffects",
@@ -3199,7 +3199,7 @@
         "audio effects",
         "pipewire"
       ],
-      "popularity": 17.0
+      "popularity": 18.0
     },
     {
       "id": "easytag",
@@ -3237,7 +3237,7 @@
         "audio player",
         "mp3"
       ],
-      "popularity": 7.6
+      "popularity": 7.7
     },
     {
       "id": "eye-of-gnome",
@@ -3256,7 +3256,7 @@
         "photo viewer",
         "pictures"
       ],
-      "popularity": 8.9
+      "popularity": 8.8
     },
     {
       "id": "flowblade",
@@ -3277,7 +3277,7 @@
         "non-linear editor",
         "nle"
       ],
-      "popularity": 1.3
+      "popularity": 1.2
     },
     {
       "id": "fontforge",
@@ -3347,7 +3347,7 @@
         "guitar",
         "chords"
       ],
-      "popularity": 0.62
+      "popularity": 0.63
     },
     {
       "id": "geeqie",
@@ -3405,7 +3405,7 @@
         "photos",
         "photo manager"
       ],
-      "popularity": 5.6
+      "popularity": 5.5
     },
     {
       "id": "gnome-podcasts",
@@ -3442,7 +3442,7 @@
         "movies",
         "totem"
       ],
-      "popularity": 9.0
+      "popularity": 8.8
     },
     {
       "id": "gpicview",
@@ -3461,7 +3461,7 @@
         "photo viewer",
         "pictures"
       ],
-      "popularity": 2.7
+      "popularity": 2.6
     },
     {
       "id": "gthumb",
@@ -3540,7 +3540,7 @@
         "media player",
         "movies"
       ],
-      "popularity": 8.3
+      "popularity": 8.5
     },
     {
       "id": "hugin",
@@ -3560,7 +3560,7 @@
         "stitch",
         "photography"
       ],
-      "popularity": 3.8
+      "popularity": 3.7
     },
     {
       "id": "hydrogen",
@@ -3599,7 +3599,7 @@
         "tv",
         "streaming"
       ],
-      "popularity": 0.81
+      "popularity": 0.82
     },
     {
       "id": "identity",
@@ -3636,7 +3636,7 @@
         "photo",
         "viewer"
       ],
-      "popularity": 7.7
+      "popularity": 7.8
     },
     {
       "id": "inkscape",
@@ -3723,7 +3723,7 @@
         "burn",
         "disc"
       ],
-      "popularity": 9.7
+      "popularity": 9.8
     },
     {
       "id": "kaffeine",
@@ -3742,7 +3742,7 @@
         "media player",
         "movies"
       ],
-      "popularity": 0.97
+      "popularity": 0.96
     },
     {
       "id": "kdenlive",
@@ -3785,7 +3785,7 @@
         "printed circuit board",
         "eda"
       ],
-      "popularity": 7.1
+      "popularity": 7.2
     },
     {
       "id": "kid3",
@@ -3961,7 +3961,7 @@
         "aseprite",
         "game art"
       ],
-      "popularity": 0.91
+      "popularity": 0.95
     },
     {
       "id": "lmms",
@@ -4019,7 +4019,7 @@
         "photo viewer",
         "pictures"
       ],
-      "popularity": 16.0
+      "popularity": 17.0
     },
     {
       "id": "luminance-hdr",
@@ -4038,7 +4038,7 @@
         "tone mapping",
         "photography"
       ],
-      "popularity": 0.89
+      "popularity": 0.88
     },
     {
       "id": "makemkv",
@@ -4065,7 +4065,7 @@
         "mkv",
         "disc"
       ],
-      "popularity": 3.8
+      "popularity": 3.7
     },
     {
       "id": "mediaelch",
@@ -4085,7 +4085,7 @@
         "nfo",
         "scraper"
       ],
-      "popularity": 0.69
+      "popularity": 0.68
     },
     {
       "id": "mediainfo",
@@ -4125,7 +4125,7 @@
         "djing",
         "dj mixer"
       ],
-      "popularity": 3.0
+      "popularity": 3.1
     },
     {
       "id": "mkvtoolnix",
@@ -4165,7 +4165,7 @@
         "song recognition",
         "shazam"
       ],
-      "popularity": 1.0
+      "popularity": 1.1
     },
     {
       "id": "mpv",
@@ -4191,7 +4191,7 @@
       "setup": {
         "note": "karchy's screen recorder uses mpv for the webcam overlay and to play recordings."
       },
-      "popularity": 47.0
+      "popularity": 48.0
     },
     {
       "id": "musescore",
@@ -4293,7 +4293,7 @@
         "twitch",
         "live stream"
       ],
-      "popularity": 32.0
+      "popularity": 33.0
     },
     {
       "id": "openscad",
@@ -4315,7 +4315,7 @@
         "stl",
         "3d printing"
       ],
-      "popularity": 6.6
+      "popularity": 6.7
     },
     {
       "id": "opentoonz",
@@ -4333,7 +4333,7 @@
         "animation",
         "2d animation"
       ],
-      "popularity": 0.5
+      "popularity": 0.49
     },
     {
       "id": "parole",
@@ -4391,7 +4391,7 @@
         "animation",
         "2d animation"
       ],
-      "popularity": 0.56
+      "popularity": 0.55
     },
     {
       "id": "photoflare",
@@ -4479,7 +4479,7 @@
         "firewall": true,
         "note": "Open http://localhost:32400/web in a browser to sign in with a Plex account and add your media folders. It runs as its own user, so the folders must be ones that user can read. The firewall lets other devices reach it (port 32400) only on networks you trust: Settings > Network; streaming from outside your network isn't opened."
       },
-      "popularity": 1.0
+      "popularity": 0.99
     },
     {
       "id": "prusa-slicer",
@@ -4501,7 +4501,7 @@
         "stl",
         "prusa"
       ],
-      "popularity": 4.0
+      "popularity": 4.1
     },
     {
       "id": "qmmp",
@@ -4559,7 +4559,7 @@
         "camera",
         "import photos"
       ],
-      "popularity": 0.63
+      "popularity": 0.62
     },
     {
       "id": "rawtherapee",
@@ -4579,7 +4579,7 @@
         "photos",
         "raw processing"
       ],
-      "popularity": 4.6
+      "popularity": 4.7
     },
     {
       "id": "reaper",
@@ -4600,7 +4600,7 @@
         "mixing",
         "audio"
       ],
-      "popularity": 0.22
+      "popularity": 0.23
     },
     {
       "id": "rhythmbox",
@@ -4619,7 +4619,7 @@
         "audio player",
         "mp3"
       ],
-      "popularity": 3.3
+      "popularity": 3.2
     },
     {
       "id": "ristretto",
@@ -4714,7 +4714,7 @@
         "video editing",
         "premiere"
       ],
-      "popularity": 6.2
+      "popularity": 6.3
     },
     {
       "id": "shotwell",
@@ -4752,7 +4752,7 @@
         "media player",
         "movies"
       ],
-      "popularity": 4.2
+      "popularity": 4.3
     },
     {
       "id": "smplayer",
@@ -4793,7 +4793,7 @@
         "video",
         "cheese"
       ],
-      "popularity": 13.0
+      "popularity": 14.0
     },
     {
       "id": "sound-juicer",
@@ -4836,7 +4836,7 @@
         "audio",
         "memo"
       ],
-      "popularity": 6.6
+      "popularity": 6.5
     },
     {
       "id": "soundconverter",
@@ -4909,7 +4909,7 @@
       "keywords": [
         "subtitles"
       ],
-      "popularity": 0.42
+      "popularity": 0.44
     },
     {
       "id": "sweet-home-3d",
@@ -4946,7 +4946,7 @@
       "keywords": [
         "image converter"
       ],
-      "popularity": 0.94
+      "popularity": 0.98
     },
     {
       "id": "synfig-studio",
@@ -4964,7 +4964,7 @@
         "animation",
         "2d animation"
       ],
-      "popularity": 0.72
+      "popularity": 0.73
     },
     {
       "id": "tauon",
@@ -4985,7 +4985,7 @@
         "flac",
         "albums"
       ],
-      "popularity": 0.74
+      "popularity": 0.76
     },
     {
       "id": "tenacity",
@@ -5006,7 +5006,7 @@
         "audacity",
         "multitrack"
       ],
-      "popularity": 3.9
+      "popularity": 4.0
     },
     {
       "id": "transmageddon",
@@ -5025,7 +5025,7 @@
         "transcode",
         "transcoder"
       ],
-      "popularity": 0.47
+      "popularity": 0.45
     },
     {
       "id": "video-downloader",
@@ -5045,7 +5045,7 @@
         "video",
         "yt-dlp"
       ],
-      "popularity": 0.5
+      "popularity": 0.52
     },
     {
       "id": "video-trimmer",
@@ -5063,7 +5063,7 @@
         "trim",
         "cut video"
       ],
-      "popularity": 1.4
+      "popularity": 1.5
     },
     {
       "id": "vlc",
@@ -5123,7 +5123,7 @@
         "disc",
         "cd burner"
       ],
-      "popularity": 6.8
+      "popularity": 6.7
     },
     {
       "id": "yt-dlp",
@@ -5144,7 +5144,7 @@
         "audio",
         "youtube-dl"
       ],
-      "popularity": 46.0
+      "popularity": 47.0
     },
     {
       "id": "0-a-d",
@@ -5163,7 +5163,7 @@
         "rts",
         "strategy game"
       ],
-      "popularity": 2.0
+      "popularity": 2.1
     },
     {
       "id": "aisleriot",
@@ -5245,7 +5245,7 @@
         "wine prefix",
         "proton"
       ],
-      "popularity": 3.6
+      "popularity": 3.5
     },
     {
       "id": "cartridges",
@@ -5263,7 +5263,7 @@
         "games",
         "game launcher"
       ],
-      "popularity": 0.78
+      "popularity": 0.77
     },
     {
       "id": "cataclysm-dda",
@@ -5283,7 +5283,7 @@
         "zombies",
         "cdda"
       ],
-      "popularity": 0.77
+      "popularity": 0.78
     },
     {
       "id": "chess-clock",
@@ -5300,7 +5300,7 @@
       "keywords": [
         "chess"
       ],
-      "popularity": 0.48
+      "popularity": 0.5
     },
     {
       "id": "controller-udev-rules",
@@ -5323,7 +5323,7 @@
         "steamvr",
         "udev"
       ],
-      "popularity": 2.2
+      "popularity": 2.4
     },
     {
       "id": "dolphin-emulator",
@@ -5401,7 +5401,7 @@
         "games",
         "game launcher"
       ],
-      "popularity": 0.06
+      "popularity": 0.15
     },
     {
       "id": "faugus-launcher",
@@ -5423,7 +5423,7 @@
         "games",
         "game launcher"
       ],
-      "popularity": 0.091
+      "popularity": 0.11
     },
     {
       "id": "flips",
@@ -5440,7 +5440,7 @@
       "keywords": [
         "patcher"
       ],
-      "popularity": 0.66
+      "popularity": 0.67
     },
     {
       "id": "gamemode",
@@ -5486,7 +5486,7 @@
         "fsr",
         "upscaling"
       ],
-      "popularity": 18.0
+      "popularity": 19.0
     },
     {
       "id": "gnome-chess",
@@ -5579,7 +5579,7 @@
         "artillery",
         "strategy game"
       ],
-      "popularity": 0.53
+      "popularity": 0.52
     },
     {
       "id": "heroic-games-launcher",
@@ -5603,7 +5603,7 @@
         "epic",
         "gog"
       ],
-      "popularity": 7.3
+      "popularity": 7.0
     },
     {
       "id": "itch",
@@ -5621,7 +5621,7 @@
         "games",
         "game launcher"
       ],
-      "popularity": 0.62
+      "popularity": 0.61
     },
     {
       "id": "kapman",
@@ -5801,7 +5801,7 @@
         "mangohud",
         "goverlay"
       ],
-      "popularity": 0.84
+      "popularity": 0.87
     },
     {
       "id": "mari0",
@@ -5820,7 +5820,7 @@
         "portal",
         "platformer"
       ],
-      "popularity": 0.96
+      "popularity": 0.97
     },
     {
       "id": "mgba",
@@ -5878,7 +5878,7 @@
         "modpacks",
         "launcher"
       ],
-      "popularity": 0.42
+      "popularity": 0.47
     },
     {
       "id": "moonlight",
@@ -5897,7 +5897,7 @@
         "remote play",
         "gamestream"
       ],
-      "popularity": 3.2
+      "popularity": 3.3
     },
     {
       "id": "mupen-64-plus",
@@ -5955,7 +5955,7 @@
         "wine",
         "kernel module"
       ],
-      "popularity": 0.89
+      "popularity": 1.1
     },
     {
       "id": "openmw",
@@ -5994,7 +5994,7 @@
         "simulation",
         "rct2"
       ],
-      "popularity": 1.6
+      "popularity": 1.7
     },
     {
       "id": "openttd",
@@ -6101,7 +6101,7 @@
         "wine",
         "steam play"
       ],
-      "popularity": 1.1
+      "popularity": 1.2
     },
     {
       "id": "protonplus",
@@ -6119,7 +6119,7 @@
         "proton",
         "compatibility tool"
       ],
-      "popularity": 3.9
+      "popularity": 4.1
     },
     {
       "id": "protonup-qt",
@@ -6138,7 +6138,7 @@
         "compatibility tool",
         "luxtorpeda"
       ],
-      "popularity": 6.0
+      "popularity": 6.1
     },
     {
       "id": "retroarch",
@@ -6302,7 +6302,7 @@
         "atari",
         "vcs"
       ],
-      "popularity": 0.33
+      "popularity": 0.34
     },
     {
       "id": "sunshine",
@@ -6324,7 +6324,7 @@
         "remote play",
         "gamestream"
       ],
-      "popularity": 4.1
+      "popularity": 4.2
     },
     {
       "id": "supertux",
@@ -6381,7 +6381,7 @@
         "multiplayer",
         "2d shooter"
       ],
-      "popularity": 0.83
+      "popularity": 0.82
     },
     {
       "id": "warzone-2100",
@@ -6485,7 +6485,7 @@
         "typescript",
         "node"
       ],
-      "popularity": 5.9
+      "popularity": 6.5
     },
     {
       "id": "c-cpp",
@@ -6533,7 +6533,7 @@
         "leiningen",
         "lein"
       ],
-      "popularity": 1.7
+      "popularity": 1.8
     },
     {
       "id": "common-lisp",
@@ -6645,7 +6645,7 @@
       "keywords": [
         "erlang"
       ],
-      "popularity": 2.0
+      "popularity": 2.1
     },
     {
       "id": "gleam",
@@ -6664,7 +6664,7 @@
         "beam",
         "programming language"
       ],
-      "popularity": 0.51
+      "popularity": 0.55
     },
     {
       "id": "go",
@@ -6724,7 +6724,7 @@
         "cabal",
         "stack"
       ],
-      "popularity": 5.8
+      "popularity": 5.7
     },
     {
       "id": "java",
@@ -6747,7 +6747,7 @@
         "openjdk",
         "jvm"
       ],
-      "popularity": 0.16
+      "popularity": 0.19
     },
     {
       "id": "java-kotlin",
@@ -6785,7 +6785,7 @@
         "scientific computing",
         "data science"
       ],
-      "popularity": 3.2
+      "popularity": 3.1
     },
     {
       "id": "jupyter",
@@ -6904,7 +6904,7 @@
         "npm",
         "v8"
       ],
-      "popularity": 2.8
+      "popularity": 2.9
     },
     {
       "id": "node-js-lts",
@@ -6927,7 +6927,7 @@
         "v8",
         "krypton"
       ],
-      "popularity": 0.11
+      "popularity": 0.12
     },
     {
       "id": "ocaml",
@@ -6965,7 +6965,7 @@
         "programming language",
         "gamedev"
       ],
-      "popularity": 0.93
+      "popularity": 0.97
     },
     {
       "id": "older-pythons",
@@ -7001,7 +7001,7 @@
         "web development",
         "programming language"
       ],
-      "popularity": 14.0
+      "popularity": 15.0
     },
     {
       "id": "pnpm",
@@ -7019,7 +7019,7 @@
         "javascript",
         "package manager"
       ],
-      "popularity": 18.0
+      "popularity": 19.0
     },
     {
       "id": "poetry",
@@ -7040,7 +7040,7 @@
         "virtualenv",
         "pip"
       ],
-      "popularity": 0.74
+      "popularity": 0.73
     },
     {
       "id": "pypy",
@@ -7059,7 +7059,7 @@
         "jit",
         "python3"
       ],
-      "popularity": 2.8
+      "popularity": 2.7
     },
     {
       "id": "r",
@@ -7162,7 +7162,7 @@
         "sccache",
         "cargo"
       ],
-      "popularity": 4.1
+      "popularity": 4.2
     },
     {
       "id": "symfony",
@@ -7222,7 +7222,7 @@
         "pip",
         "pipx"
       ],
-      "popularity": 23.0
+      "popularity": 25.0
     },
     {
       "id": "yarn",
@@ -7261,7 +7261,7 @@
         "c compiler",
         "zls"
       ],
-      "popularity": 7.3
+      "popularity": 7.5
     },
     {
       "id": "android-studio",
@@ -7301,7 +7301,7 @@
         "agent",
         "code editor"
       ],
-      "popularity": 3.2
+      "popularity": 3.5
     },
     {
       "id": "apostrophe",
@@ -7377,7 +7377,7 @@
         "ide",
         "ai"
       ],
-      "popularity": 2.7
+      "popularity": 2.6
     },
     {
       "id": "emacs",
@@ -7469,7 +7469,7 @@
         "code editor",
         "ide"
       ],
-      "popularity": 3.6
+      "popularity": 3.5
     },
     {
       "id": "gnome-text-editor",
@@ -7510,7 +7510,7 @@
         "2d",
         "3d"
       ],
-      "popularity": 8.9
+      "popularity": 9.1
     },
     {
       "id": "helix",
@@ -7529,7 +7529,7 @@
         "text editor",
         "hx"
       ],
-      "popularity": 8.1
+      "popularity": 8.2
     },
     {
       "id": "intellij-idea",
@@ -7549,7 +7549,7 @@
         "groovy",
         "java ide"
       ],
-      "popularity": 0.5
+      "popularity": 0.86
     },
     {
       "id": "jetbrains-toolbox",
@@ -7586,7 +7586,7 @@
         "text editor",
         "kak"
       ],
-      "popularity": 0.89
+      "popularity": 0.86
     },
     {
       "id": "kate",
@@ -7640,7 +7640,7 @@
         "text editor",
         "notepad"
       ],
-      "popularity": 0.59
+      "popularity": 0.6
     },
     {
       "id": "mousepad",
@@ -7716,7 +7716,7 @@
         "ide",
         "jetbrains"
       ],
-      "popularity": 0.48
+      "popularity": 0.46
     },
     {
       "id": "pluma",
@@ -7788,7 +7788,7 @@
         "ide",
         "jetbrains"
       ],
-      "popularity": 0.95
+      "popularity": 0.94
     },
     {
       "id": "rstudio",
@@ -7911,7 +7911,7 @@
         "vi",
         "vi improved"
       ],
-      "popularity": 35.0
+      "popularity": 33.0
     },
     {
       "id": "vs-code",
@@ -7972,7 +7972,7 @@
         "html editor",
         "javascript ide"
       ],
-      "popularity": 0.83
+      "popularity": 0.82
     },
     {
       "id": "xed",
@@ -8009,7 +8009,7 @@
         "ide",
         "atom"
       ],
-      "popularity": 10.0
+      "popularity": 11.0
     },
     {
       "id": "act",
@@ -8046,7 +8046,7 @@
       "keywords": [
         "lint"
       ],
-      "popularity": 0.63
+      "popularity": 0.68
     },
     {
       "id": "age",
@@ -8064,7 +8064,7 @@
         "encrypt",
         "encryption"
       ],
-      "popularity": 4.1
+      "popularity": 4.2
     },
     {
       "id": "android-sdk",
@@ -8085,7 +8085,7 @@
         "screen mirror",
         "phone"
       ],
-      "popularity": 36.0
+      "popularity": 37.0
     },
     {
       "id": "asciinema",
@@ -8127,7 +8127,7 @@
         "structural search",
         "codemod"
       ],
-      "popularity": 1.5
+      "popularity": 1.6
     },
     {
       "id": "atuin",
@@ -8162,7 +8162,7 @@
         "cat",
         "syntax highlighting"
       ],
-      "popularity": 40.0
+      "popularity": 41.0
     },
     {
       "id": "beyond-compare",
@@ -8200,7 +8200,7 @@
         "sync",
         "git"
       ],
-      "popularity": 4.8
+      "popularity": 4.9
     },
     {
       "id": "commit",
@@ -8274,7 +8274,7 @@
         "env",
         "environment"
       ],
-      "popularity": 5.0
+      "popularity": 5.1
     },
     {
       "id": "dust",
@@ -8346,7 +8346,7 @@
         "gitlab",
         "notifications"
       ],
-      "popularity": 0.53
+      "popularity": 0.54
     },
     {
       "id": "gaphor",
@@ -8364,7 +8364,7 @@
         "uml",
         "diagram"
       ],
-      "popularity": 0.77
+      "popularity": 0.79
     },
     {
       "id": "gdb",
@@ -8385,7 +8385,7 @@
         "c++",
         "rust"
       ],
-      "popularity": 3.9
+      "popularity": 4.0
     },
     {
       "id": "ghex",
@@ -8421,7 +8421,7 @@
         "decompiler",
         "disassembler"
       ],
-      "popularity": 6.8
+      "popularity": 7.1
     },
     {
       "id": "git-lfs",
@@ -8463,7 +8463,7 @@
         "git client",
         "git gui"
       ],
-      "popularity": 4.8
+      "popularity": 4.7
     },
     {
       "id": "github-cli",
@@ -8481,7 +8481,7 @@
         "gh",
         "github"
       ],
-      "popularity": 21.0
+      "popularity": 22.0
     },
     {
       "id": "github-desktop",
@@ -8501,7 +8501,7 @@
         "gui",
         "pull request"
       ],
-      "popularity": 0.89
+      "popularity": 0.91
     },
     {
       "id": "gitkraken",
@@ -8519,7 +8519,7 @@
         "git client",
         "git gui"
       ],
-      "popularity": 0.95
+      "popularity": 0.92
     },
     {
       "id": "gitlab-cli",
@@ -8537,7 +8537,7 @@
         "glab",
         "gitlab"
       ],
-      "popularity": 3.2
+      "popularity": 3.3
     },
     {
       "id": "gitleaks",
@@ -8558,7 +8558,7 @@
         "scan",
         "leak"
       ],
-      "popularity": 1.3
+      "popularity": 1.4
     },
     {
       "id": "gitui",
@@ -8593,7 +8593,7 @@
       "keywords": [
         "markdown viewer"
       ],
-      "popularity": 4.7
+      "popularity": 4.8
     },
     {
       "id": "stow",
@@ -8632,7 +8632,7 @@
         "dot",
         "visualize"
       ],
-      "popularity": 33.0
+      "popularity": 32.0
     },
     {
       "id": "guget",
@@ -8729,7 +8729,7 @@
         "curl",
         "api"
       ],
-      "popularity": 0.49
+      "popularity": 0.5
     },
     {
       "id": "hyperfine",
@@ -8748,7 +8748,7 @@
         "timing",
         "performance"
       ],
-      "popularity": 6.5
+      "popularity": 6.6
     },
     {
       "id": "jujutsu",
@@ -8768,7 +8768,7 @@
         "vcs",
         "jj"
       ],
-      "popularity": 2.9
+      "popularity": 3.0
     },
     {
       "id": "just",
@@ -8786,7 +8786,7 @@
         "make",
         "task runner"
       ],
-      "popularity": 7.6
+      "popularity": 7.8
     },
     {
       "id": "kdiff3",
@@ -8979,7 +8979,7 @@
         "grep",
         "search"
       ],
-      "popularity": 27.0
+      "popularity": 28.0
     },
     {
       "id": "ruff",
@@ -9002,7 +9002,7 @@
         "black",
         "flake8"
       ],
-      "popularity": 5.9
+      "popularity": 6.0
     },
     {
       "id": "share-preview",
@@ -9021,7 +9021,7 @@
         "meta tags",
         "social cards"
       ],
-      "popularity": 0.55
+      "popularity": 0.56
     },
     {
       "id": "shellcheck",
@@ -9074,7 +9074,7 @@
         "secrets",
         "encryption"
       ],
-      "popularity": 1.5
+      "popularity": 1.6
     },
     {
       "id": "strace",
@@ -9114,7 +9114,7 @@
         "runner",
         "go-task"
       ],
-      "popularity": 1.2
+      "popularity": 1.3
     },
     {
       "id": "tig",
@@ -9132,7 +9132,7 @@
         "git client",
         "git gui"
       ],
-      "popularity": 6.2
+      "popularity": 6.1
     },
     {
       "id": "tldr-pages",
@@ -9155,7 +9155,7 @@
         "man pages",
         "cheat sheet"
       ],
-      "popularity": 8.7
+      "popularity": 8.8
     },
     {
       "id": "tmux",
@@ -9317,7 +9317,7 @@
         "jq",
         "yaml processor"
       ],
-      "popularity": 3.6
+      "popularity": 3.7
     },
     {
       "id": "zeal",
@@ -9355,7 +9355,7 @@
       "keywords": [
         "terminal multiplexer"
       ],
-      "popularity": 8.0
+      "popularity": 8.1
     },
     {
       "id": "zoxide",
@@ -9373,7 +9373,7 @@
         "cd",
         "jump"
       ],
-      "popularity": 20.0
+      "popularity": 21.0
     },
     {
       "id": "db-browser-for-sqlite",
@@ -9435,7 +9435,7 @@
         "csv",
         "database"
       ],
-      "popularity": 0.37
+      "popularity": 0.49
     },
     {
       "id": "insomnia",
@@ -9455,7 +9455,7 @@
         "graphql",
         "http client"
       ],
-      "popularity": 0.62
+      "popularity": 0.6
     },
     {
       "id": "mariadb",
@@ -9496,7 +9496,7 @@
         "nosql",
         "database"
       ],
-      "popularity": 0.56
+      "popularity": 0.55
     },
     {
       "id": "mysql-workbench",
@@ -9576,7 +9576,7 @@
         "graphql",
         "http client"
       ],
-      "popularity": 3.8
+      "popularity": 3.7
     },
     {
       "id": "sqlgo",
@@ -9623,7 +9623,7 @@
         "database",
         "cache"
       ],
-      "popularity": 4.8
+      "popularity": 4.9
     },
     {
       "id": "yaak",
@@ -9644,7 +9644,7 @@
         "graphql",
         "http client"
       ],
-      "popularity": 0.09
+      "popularity": 0.11
     },
     {
       "id": "ansible",
@@ -9679,7 +9679,7 @@
       "keywords": [
         "amazon"
       ],
-      "popularity": 2.2
+      "popularity": 2.3
     },
     {
       "id": "azure-cli",
@@ -9696,7 +9696,7 @@
       "keywords": [
         "az"
       ],
-      "popularity": 1.3
+      "popularity": 1.4
     },
     {
       "id": "buildah",
@@ -9756,7 +9756,7 @@
         "certificate",
         "letsencrypt"
       ],
-      "popularity": 4.3
+      "popularity": 4.2
     },
     {
       "id": "cloudflare",
@@ -9775,7 +9775,7 @@
         "workers",
         "tunnel"
       ],
-      "popularity": 0.59
+      "popularity": 0.63
     },
     {
       "id": "ctop",
@@ -9812,7 +9812,7 @@
       "keywords": [
         "doctl"
       ],
-      "popularity": 0.6
+      "popularity": 0.61
     },
     {
       "id": "dive",
@@ -9851,7 +9851,7 @@
         "kubernetes",
         "cluster"
       ],
-      "popularity": 0.37
+      "popularity": 0.36
     },
     {
       "id": "google-cloud-cli",
@@ -9869,7 +9869,7 @@
         "gcloud",
         "gcp"
       ],
-      "popularity": 2.0
+      "popularity": 2.1
     },
     {
       "id": "helm",
@@ -9888,7 +9888,7 @@
         "kubernetes",
         "package manager"
       ],
-      "popularity": 4.3
+      "popularity": 4.4
     },
     {
       "id": "hetzner-cloud-cli",
@@ -9945,7 +9945,7 @@
         "k8s",
         "kubernetes"
       ],
-      "popularity": 6.5
+      "popularity": 6.6
     },
     {
       "id": "kubectx",
@@ -10021,7 +10021,7 @@
         "k8s",
         "kubernetes"
       ],
-      "popularity": 0.51
+      "popularity": 0.52
     },
     {
       "id": "nginx",
@@ -10041,7 +10041,7 @@
         "http",
         "load balancer"
       ],
-      "popularity": 13.0
+      "popularity": 12.0
     },
     {
       "id": "ngrok",
@@ -10078,7 +10078,7 @@
         "iac",
         "infrastructure as code"
       ],
-      "popularity": 0.96
+      "popularity": 1.0
     },
     {
       "id": "packer",
@@ -10117,7 +10117,7 @@
         "kubernetes",
         "gui"
       ],
-      "popularity": 2.3
+      "popularity": 2.4
     },
     {
       "id": "podman-compose",
@@ -10135,7 +10135,7 @@
         "docker compose",
         "compose"
       ],
-      "popularity": 8.2
+      "popularity": 8.3
     },
     {
       "id": "pulumi",
@@ -10153,7 +10153,7 @@
         "iac",
         "infrastructure as code"
       ],
-      "popularity": 0.3
+      "popularity": 0.31
     },
     {
       "id": "skopeo",
@@ -10209,7 +10209,7 @@
         "infrastructure as code",
         "hashicorp"
       ],
-      "popularity": 3.3
+      "popularity": 3.4
     },
     {
       "id": "terragrunt",
@@ -10270,7 +10270,7 @@
         "tokens",
         "security"
       ],
-      "popularity": 0.99
+      "popularity": 0.97
     },
     {
       "id": "amp",
@@ -10311,7 +10311,7 @@
         "assistant",
         "anthropic"
       ],
-      "popularity": 6.0
+      "popularity": 6.5
     },
     {
       "id": "claude-desktop",
@@ -10331,7 +10331,7 @@
         "chat",
         "anthropic"
       ],
-      "popularity": 1.0
+      "popularity": 1.4
     },
     {
       "id": "codex-cli",
@@ -10352,7 +10352,7 @@
         "openai",
         "chatgpt"
       ],
-      "popularity": 3.7
+      "popularity": 4.1
     },
     {
       "id": "codex-desktop",
@@ -10373,7 +10373,7 @@
         "openai",
         "chatgpt"
       ],
-      "popularity": 0.2
+      "popularity": 0.21
     },
     {
       "id": "crush",
@@ -10392,7 +10392,7 @@
         "coding agent",
         "assistant"
       ],
-      "popularity": 0.39
+      "popularity": 0.38
     },
     {
       "id": "cursor-cli",
@@ -10411,7 +10411,7 @@
         "coding agent",
         "assistant"
       ],
-      "popularity": 0.25
+      "popularity": 0.26
     },
     {
       "id": "gemini-cli",
@@ -10450,7 +10450,7 @@
         "coding agent",
         "assistant"
       ],
-      "popularity": 0.85
+      "popularity": 0.89
     },
     {
       "id": "grok-build",
@@ -10514,7 +10514,7 @@
         "local ai",
         "gguf"
       ],
-      "popularity": 0.056
+      "popularity": 0.097
     },
     {
       "id": "llmfit",
@@ -10536,7 +10536,7 @@
         "gpu",
         "vram"
       ],
-      "popularity": 0.37
+      "popularity": 0.45
     },
     {
       "id": "lm-studio",
@@ -10557,7 +10557,7 @@
         "local ai",
         "gguf"
       ],
-      "popularity": 1.6
+      "popularity": 1.8
     },
     {
       "id": "ollama",
@@ -10583,7 +10583,7 @@
         "local ai",
         "gguf"
       ],
-      "popularity": 2.0
+      "popularity": 2.2
     },
     {
       "id": "opencode",
@@ -10602,7 +10602,7 @@
         "coding agent",
         "assistant"
       ],
-      "popularity": 7.8
+      "popularity": 8.8
     },
     {
       "id": "opencode-desktop",
@@ -10621,7 +10621,7 @@
         "coding agent",
         "assistant"
       ],
-      "popularity": 0.09
+      "popularity": 0.19
     },
     {
       "id": "perplexity",
@@ -10665,7 +10665,7 @@
         "pi coding agent",
         "pi.dev"
       ],
-      "popularity": 0.26
+      "popularity": 0.28
     },
     {
       "id": "qwen-code",
@@ -10686,7 +10686,7 @@
         "alibaba",
         "qwen"
       ],
-      "popularity": 0.52
+      "popularity": 0.53
     },
     {
       "id": "ramalama",
@@ -10727,7 +10727,7 @@
         "coding agent",
         "assistant"
       ],
-      "popularity": 0.26
+      "popularity": 0.32
     },
     {
       "id": "whisper-cpp",
@@ -10750,7 +10750,7 @@
         "local ai",
         "whisper"
       ],
-      "popularity": 0.32
+      "popularity": 0.47
     },
     {
       "id": "1password",
@@ -10828,7 +10828,7 @@
         "terminal",
         "vault"
       ],
-      "popularity": 2.0
+      "popularity": 2.1
     },
     {
       "id": "clamui",
@@ -10848,7 +10848,7 @@
         "clamav",
         "antivirus"
       ],
-      "popularity": 0.09
+      "popularity": 0.15
     },
     {
       "id": "cryptomator",
@@ -10869,7 +10869,7 @@
         "dropbox",
         "privacy"
       ],
-      "popularity": 0.37
+      "popularity": 0.38
     },
     {
       "id": "firewalld",
@@ -11004,7 +11004,7 @@
         "metadata",
         "mat2"
       ],
-      "popularity": 0.63
+      "popularity": 0.62
     },
     {
       "id": "obfuscate",
@@ -11023,7 +11023,7 @@
         "blur",
         "censor"
       ],
-      "popularity": 0.82
+      "popularity": 0.84
     },
     {
       "id": "onionshare",
@@ -11044,7 +11044,7 @@
         "privacy",
         "files"
       ],
-      "popularity": 1.1
+      "popularity": 1.0
     },
     {
       "id": "pass",
@@ -11064,7 +11064,7 @@
         "terminal",
         "password-store"
       ],
-      "popularity": 10.0
+      "popularity": 9.9
     },
     {
       "id": "proton-pass",
@@ -11082,7 +11082,7 @@
         "password manager",
         "passwords"
       ],
-      "popularity": 0.17
+      "popularity": 0.2
     },
     {
       "id": "raider",
@@ -11101,7 +11101,7 @@
         "secure delete",
         "shred"
       ],
-      "popularity": 0.61
+      "popularity": 0.63
     },
     {
       "id": "seahorse",
@@ -11122,7 +11122,7 @@
         "keyring",
         "keys"
       ],
-      "popularity": 20.0
+      "popularity": 21.0
     },
     {
       "id": "secrets",
@@ -11162,7 +11162,7 @@
         "encrypted volume",
         "usb"
       ],
-      "popularity": 5.6
+      "popularity": 5.7
     },
     {
       "id": "yubikey-manager",
@@ -11229,7 +11229,7 @@
         "terminal",
         "wget"
       ],
-      "popularity": 24.0
+      "popularity": 26.0
     },
     {
       "id": "cloudflare-warp",
@@ -11256,7 +11256,7 @@
         "zero trust",
         "warp"
       ],
-      "popularity": 1.8
+      "popularity": 1.9
     },
     {
       "id": "croc",
@@ -11314,7 +11314,7 @@
         "barrier",
         "share mouse"
       ],
-      "popularity": 1.9
+      "popularity": 2.0
     },
     {
       "id": "dropbox",
@@ -11389,7 +11389,7 @@
         "fdm",
         "download accelerator"
       ],
-      "popularity": 0.9
+      "popularity": 0.92
     },
     {
       "id": "freefilesync",
@@ -11430,7 +11430,7 @@
         "xfreerdp",
         "windows"
       ],
-      "popularity": 22.0
+      "popularity": 21.0
     },
     {
       "id": "insync",
@@ -11534,7 +11534,7 @@
         "file transfer",
         "send files"
       ],
-      "popularity": 4.6
+      "popularity": 4.7
     },
     {
       "id": "mosh",
@@ -11576,7 +11576,7 @@
       "keywords": [
         "vpn"
       ],
-      "popularity": 2.5
+      "popularity": 2.7
     },
     {
       "id": "nextcloud-client",
@@ -11729,7 +11729,7 @@
         "ovpn",
         "tunnel"
       ],
-      "popularity": 14.0
+      "popularity": 13.0
     },
     {
       "id": "parsec",
@@ -11765,7 +11765,7 @@
         "vpn",
         "protonvpn"
       ],
-      "popularity": 7.6
+      "popularity": 7.8
     },
     {
       "id": "putty",
@@ -11882,7 +11882,7 @@
         "teamviewer",
         "anydesk"
       ],
-      "popularity": 1.5
+      "popularity": 1.6
     },
     {
       "id": "speedtest-cli",
@@ -11947,7 +11947,7 @@
         "sync",
         "file sync"
       ],
-      "popularity": 20.0
+      "popularity": 21.0
     },
     {
       "id": "tailscale",
@@ -12007,7 +12007,7 @@
         "torrent",
         "bittorrent"
       ],
-      "popularity": 8.5
+      "popularity": 8.4
     },
     {
       "id": "warp",
@@ -12150,7 +12150,7 @@
         "file search",
         "find files"
       ],
-      "popularity": 5.9
+      "popularity": 6.2
     },
     {
       "id": "clairvoyant",
@@ -12169,7 +12169,7 @@
         "fortune",
         "fun"
       ],
-      "popularity": 0.54
+      "popularity": 0.55
     },
     {
       "id": "clapgrep",
@@ -12187,7 +12187,7 @@
         "file search",
         "find files"
       ],
-      "popularity": 0.09
+      "popularity": 0.1
     },
     {
       "id": "collision",
@@ -12211,7 +12211,7 @@
         "blake3",
         "crc32"
       ],
-      "popularity": 2.8
+      "popularity": 2.9
     },
     {
       "id": "conky",
@@ -12286,7 +12286,7 @@
         "QR",
         "qr code"
       ],
-      "popularity": 1.5
+      "popularity": 1.6
     },
     {
       "id": "dialect",
@@ -12345,7 +12345,7 @@
         "cleanup",
         "du"
       ],
-      "popularity": 0.04
+      "popularity": 0.07
     },
     {
       "id": "dolphin",
@@ -12439,7 +12439,7 @@
         "spring",
         "gtk"
       ],
-      "popularity": 0.5
+      "popularity": 0.51
     },
     {
       "id": "emblem",
@@ -12458,7 +12458,7 @@
         "icon",
         "logo"
       ],
-      "popularity": 0.56
+      "popularity": 0.57
     },
     {
       "id": "extension-manager",
@@ -12475,7 +12475,7 @@
       "keywords": [
         "GNOME"
       ],
-      "popularity": 2.1
+      "popularity": 2.2
     },
     {
       "id": "eyedropper",
@@ -12553,7 +12553,7 @@
         "prompt",
         "autosuggestions"
       ],
-      "popularity": 20.0
+      "popularity": 21.0
     },
     {
       "id": "flameshot",
@@ -12590,7 +12590,7 @@
       "keywords": [
         "terminal"
       ],
-      "popularity": 15.0
+      "popularity": 16.0
     },
     {
       "id": "ghostty",
@@ -12724,7 +12724,7 @@
         "benchmark",
         "sensors"
       ],
-      "popularity": 3.2
+      "popularity": 3.3
     },
     {
       "id": "health",
@@ -12782,7 +12782,7 @@
         "default apps",
         "open with"
       ],
-      "popularity": 0.64
+      "popularity": 0.66
     },
     {
       "id": "kitty",
@@ -12801,7 +12801,7 @@
         "terminal emulator",
         "console"
       ],
-      "popularity": 31.0
+      "popularity": 32.0
     },
     {
       "id": "konsole",
@@ -12876,7 +12876,7 @@
         "lorem ipsum",
         "placeholder text"
       ],
-      "popularity": 0.75
+      "popularity": 0.77
     },
     {
       "id": "midnight-commander",
@@ -12923,7 +12923,7 @@
       "setup": {
         "note": "Its Apps page shows each app's network use for administrators (nethogs, which karchy installs)."
       },
-      "popularity": 5.7
+      "popularity": 5.8
     },
     {
       "id": "nautilus",
@@ -12941,7 +12941,7 @@
         "Files",
         "file manager"
       ],
-      "popularity": 4.7
+      "popularity": 4.8
     },
     {
       "id": "ncdu",
@@ -13038,7 +13038,7 @@
       "keywords": [
         "calculator"
       ],
-      "popularity": 0.08
+      "popularity": 0.1
     },
     {
       "id": "peazip",
@@ -13060,7 +13060,7 @@
         "extract",
         "compress"
       ],
-      "popularity": 1.4
+      "popularity": 1.5
     },
     {
       "id": "powertop",
@@ -13141,7 +13141,7 @@
         "gpu",
         "processes"
       ],
-      "popularity": 3.0
+      "popularity": 3.1
     },
     {
       "id": "rofi",
@@ -13180,7 +13180,7 @@
         "zsh",
         "bash"
       ],
-      "popularity": 20.0
+      "popularity": 21.0
     },
     {
       "id": "tangram",
@@ -13197,7 +13197,7 @@
       "keywords": [
         "web apps"
       ],
-      "popularity": 0.6
+      "popularity": 0.61
     },
     {
       "id": "text-pieces",
@@ -13215,7 +13215,7 @@
         "text tools",
         "scratchpad"
       ],
-      "popularity": 0.68
+      "popularity": 0.7
     },
     {
       "id": "thunar",
@@ -13251,7 +13251,7 @@
         "wallpaper",
         "wallpaper changer"
       ],
-      "popularity": 1.6
+      "popularity": 1.5
     },
     {
       "id": "webfont-kit-generator",
@@ -13271,7 +13271,7 @@
         "web fonts",
         "font-face"
       ],
-      "popularity": 0.58
+      "popularity": 0.6
     },
     {
       "id": "wezterm",
@@ -13291,7 +13291,7 @@
         "console",
         "multiplexer"
       ],
-      "popularity": 4.2
+      "popularity": 4.1
     },
     {
       "id": "wike",
@@ -13308,7 +13308,7 @@
       "keywords": [
         "Wikipedia"
       ],
-      "popularity": 0.81
+      "popularity": 0.82
     },
     {
       "id": "xarchiver",
@@ -13369,7 +13369,7 @@
         "ranger",
         "tui"
       ],
-      "popularity": 18.0
+      "popularity": 19.0
     },
     {
       "id": "zsh-prompt",
@@ -13427,7 +13427,7 @@
         "nerd font",
         "AtkynsonMono Nerd Font Mono"
       ],
-      "popularity": 0.13
+      "popularity": 0.15
     },
     {
       "id": "font-cascadia-code",
@@ -13447,7 +13447,7 @@
         "nerd font",
         "CaskaydiaCove Nerd Font"
       ],
-      "popularity": 0.42
+      "popularity": 0.43
     },
     {
       "id": "input-cjk",
@@ -13482,7 +13482,7 @@
         "cjk",
         "asian"
       ],
-      "popularity": 2.3
+      "popularity": 2.2
     },
     {
       "id": "font-commit-mono",
@@ -13542,7 +13542,7 @@
         "nerd font",
         "FiraCode Nerd Font"
       ],
-      "popularity": 5.6
+      "popularity": 5.5
     },
     {
       "id": "font-geist-mono",
@@ -13582,7 +13582,7 @@
         "nerd font",
         "Hack Nerd Font"
       ],
-      "popularity": 3.7
+      "popularity": 3.6
     },
     {
       "id": "font-ibm-plex-mono",
@@ -13622,7 +13622,7 @@
         "nerd font",
         "Inconsolata Nerd Font"
       ],
-      "popularity": 0.32
+      "popularity": 0.31
     },
     {
       "id": "font-intel-one-mono",
@@ -13682,7 +13682,7 @@
         "nerd font",
         "MesloLGS Nerd Font"
       ],
-      "popularity": 4.6
+      "popularity": 4.7
     },
     {
       "id": "font-monaspace",
@@ -13747,7 +13747,7 @@
         "asian",
         "noto"
       ],
-      "popularity": 42.0
+      "popularity": 43.0
     },
     {
       "id": "font-roboto-mono",
@@ -13846,7 +13846,7 @@
         "rog",
         "laptop"
       ],
-      "popularity": 0.71
+      "popularity": 0.74
     },
     {
       "id": "back-in-time",
@@ -13885,7 +13885,7 @@
         "app store",
         "software center"
       ],
-      "popularity": 0.81
+      "popularity": 0.88
     },
     {
       "id": "borgbackup",
@@ -13945,7 +13945,7 @@
         "rollback",
         "restore"
       ],
-      "popularity": 8.6
+      "popularity": 8.9
     },
     {
       "id": "ckb-next",
@@ -14035,7 +14035,7 @@
         "toolbox",
         "other distros"
       ],
-      "popularity": 5.5
+      "popularity": 5.7
     },
     {
       "id": "docker",
@@ -14108,7 +14108,7 @@
         "rufus",
         "flash"
       ],
-      "popularity": 0.89
+      "popularity": 0.9
     },
     {
       "id": "flatpak-flathub",
@@ -14129,7 +14129,7 @@
         "sandbox",
         "app store"
       ],
-      "popularity": 28.0
+      "popularity": 29.0
     },
     {
       "id": "flatseal",
@@ -14146,7 +14146,7 @@
       "keywords": [
         "flatpak permissions"
       ],
-      "popularity": 3.2
+      "popularity": 3.3
     },
     {
       "id": "framework-tool",
@@ -14168,7 +14168,7 @@
         "bios",
         "ec"
       ],
-      "popularity": 0.79
+      "popularity": 0.85
     },
     {
       "id": "genymotion",
@@ -14186,7 +14186,7 @@
         "android",
         "android emulator"
       ],
-      "popularity": 0.85
+      "popularity": 0.83
     },
     {
       "id": "gnome-boxes",
@@ -14225,7 +14225,7 @@
         "format",
         "usb"
       ],
-      "popularity": 31.0
+      "popularity": 32.0
     },
     {
       "id": "gnome-firmware",
@@ -14301,7 +14301,7 @@
         "nvidia",
         "cuda"
       ],
-      "popularity": 5.4
+      "popularity": 5.5
     },
     {
       "id": "grsync",
@@ -14342,7 +14342,7 @@
         "hdd",
         "failing"
       ],
-      "popularity": 6.9
+      "popularity": 6.8
     },
     {
       "id": "gutenprint-printer-drivers",
@@ -14410,7 +14410,7 @@
         "rufus",
         "flash"
       ],
-      "popularity": 3.2
+      "popularity": 3.3
     },
     {
       "id": "kde-discover",
@@ -14469,7 +14469,7 @@
         "ssd",
         "crystaldiskmark"
       ],
-      "popularity": 5.6
+      "popularity": 5.7
     },
     {
       "id": "kopia",
@@ -14514,7 +14514,7 @@
         "undervolt",
         "amd"
       ],
-      "popularity": 7.7
+      "popularity": 8.0
     },
     {
       "id": "liquidctl",
@@ -14603,7 +14603,7 @@
         "lighting",
         "keyboard lighting"
       ],
-      "popularity": 9.1
+      "popularity": 9.2
     },
     {
       "id": "opentabletdriver",
@@ -14685,7 +14685,7 @@
         "compose",
         "rootless"
       ],
-      "popularity": 9.5
+      "popularity": 9.7
     },
     {
       "id": "popsicle",
@@ -14708,7 +14708,7 @@
         "rufus",
         "flash"
       ],
-      "popularity": 0.42
+      "popularity": 0.44
     },
     {
       "id": "printing",
@@ -14798,7 +14798,7 @@
         "backup",
         "backups"
       ],
-      "popularity": 6.6
+      "popularity": 6.7
     },
     {
       "id": "sched-ext-schedulers",
@@ -14955,7 +14955,7 @@
         "android",
         "android apps"
       ],
-      "popularity": 8.7
+      "popularity": 9.0
     },
     {
       "id": "winboat",
