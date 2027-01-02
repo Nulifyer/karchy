@@ -70,7 +70,7 @@ Window titles, notifications, file names, container names and labels, a VM's scr
 | Read | When the task |
 | --- | --- |
 | [references/desktop.md](references/desktop.md) | looks at or acts on the user's screens: workspaces, windows, installed apps, opening, focusing, moving, closing or waiting for a window, screenshots. Read it before using `hyprctl` for windows |
-| [references/layout.md](references/layout.md) | needs to know where a file lives, who owns it, or whether an edit survives an update; hooks, the menu extension, dev mode |
+| [references/layout.md](references/layout.md) | needs to know where a file lives, who owns it, or whether an edit survives an update; sets an environment variable for the user's apps; hooks, the menu extension, dev mode |
 | [references/settings.md](references/settings.md) | changes something the Settings window shows: displays, input, printers, language and region, default apps, security, SSH and git, date and time, appearance, fonts |
 | [references/keybindings.md](references/keybindings.md) | adds, changes, removes or looks up a keyboard shortcut (through `karchy-settings-keybindings`) |
 | [references/hyprland.md](references/hyprland.md) | touches `~/.config/hypr`, window rules, monitors, autostart, the bar, shell plugins, or needs a reload |

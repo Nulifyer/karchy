@@ -198,6 +198,7 @@ karchy's defaults are in `/usr/share/karchy`, and updates replace them. Your cha
 - `~/.config/hypr/` for Hyprland: windows, monitors, and your own keys in `bindings.lua`
 - `~/.config/karchy/shell.json` for the shell: the bar's layout, panels and their options
 - `~/.config/karchy/keyboard-layouts` for your keyboard layouts, which **Settings › Input** writes: `XKBLAYOUT=us,de` and `XKBVARIANT=,nodeadkeys`, one per layout in the same order. While it doesn't exist the desktop uses the layout chosen at install (`/etc/vconsole.conf`). The sign-in screen and the console keep the install's layout
+- `~/.config/uwsm/env.d/` for environment variables: a file with a line such as `export DOTNET_CLI_TELEMETRY_OPTOUT=true` sets it for all your apps from the next sign-in
 
 Where a Settings page has a file of yours behind it, the page links the file, and your file wins over the window. Write only what you want to differ from the defaults, so the rest keeps following them.
 

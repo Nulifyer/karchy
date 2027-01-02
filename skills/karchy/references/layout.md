@@ -47,8 +47,23 @@ Read these to learn how a feature works.
 | `~/.config/karchy/extensions/karchy-menu.jsonc` | the user's additions to the menu. The shell watches it, so no restart is needed |
 | `~/.config/karchy/hooks/` | the user's hook scripts |
 | `~/.config/mimeapps.list`, `~/.config/xdg-terminals.list` | default apps |
+| `~/.config/uwsm/env.d/` | environment variables for the user's desktop session ([below](#environment-variables)). `50-karchy-language` there is written by `karchy language` |
 
 Terminal, GTK, btop and editor starter configs are also in `~/.config`, and `~/.config/hypr/hyprtoolkit.conf`, which gives Hyprland's own dialogs ("… is not responding") the theme's colours by sourcing the theme's `hyprtoolkit.conf`. They are the user's. karchy's theming does not rewrite them.
+
+## Environment variables
+
+To set a variable for every app in the user's desktop session, such as `DOTNET_CLI_TELEMETRY_OPTOUT=true`:
+
+1. Write `export NAME="value"` to a file of its own in `~/.config/uwsm/env.d/`, such as `50-dotnet-telemetry`. uwsm sources the folder with `sh` at each sign-in, in name order. Check the file with `sh -n <file>`, because uwsm skips a file with a syntax error. It also skips names that end in `.bak`, `~`, `.disabled`, `.example`, `.sample` or `.broken`.
+2. To use it without signing out, run `hyprctl eval 'hl.env("NAME", "value", true)'`. Apps that Hyprland starts from then on have it. The third argument, `true`, also passes it to systemd user services and D-Bus activated apps that start from then on.
+3. Then run `karchy restart shell`. Apps opened from the launcher inherit the shell's environment, and the shell keeps the one it started with.
+
+Apps and terminals that are already open, the agent's own included, keep their old environment until they are closed and opened again. Check the value in a new terminal with `printenv NAME`. Logins outside the desktop, such as SSH, do not read this folder.
+
+To undo it, delete the file, run `systemctl --user unset-environment NAME`, and have the user sign out and back in when it suits them. Apps opened before that still get the variable.
+
+karchy's Hyprland config sets some variables itself (`grep -rn 'hl.env(' /usr/share/karchy/default/hypr`), and those win over `env.d`. To change one, put `hl.env("NAME", "value")` in the user's `~/.config/hypr/looknfeel.lua`, which loads later. For the language and the regional format, use Settings › Language & region.
 
 ## Generated state
 
