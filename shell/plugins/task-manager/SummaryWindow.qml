@@ -106,14 +106,32 @@ Item {
   function keep(now, address, key, own) {
     var w = now.clients.find(function(c) { return c.address === address })
     var m = w ? now.monitors.find(function(m) { return m.id === w.monitor }) : null
-    if (!m || !w.floating || w.fullscreen) return
-    var next = Object.assign({}, root.kept)
+    // Only as the small window: a tile being dragged floats for the while.
+    if (!m || !w.floating || !w.pinned || w.fullscreen) return
+    var next = Object.assign({ version: 2 }, root.kept)
     next.place = Model.placeOf({ x: w.at[0], y: w.at[1], width: w.size[0], height: w.size[1] }, Model.monitorArea(m))
     if (Math.abs(w.size[0] - own.width) > 1 || Math.abs(w.size[1] - own.height) > 1)
       next[key] = { width: w.size[0], height: w.size[1] }
     if (JSON.stringify(next) === JSON.stringify(root.kept)) return
     root.kept = next
     keptFile.setText(JSON.stringify(next, null, 1) + "\n")
+  }
+
+  // Hyprland's rule floats and pins it as it opens. Without the rule (an update
+  // that brings another Hyprland leaves its configuration unread until the
+  // next sign-in, karchy-hyprland-reload-guard) it opens as any window does,
+  // so it asks for the same here.
+  function standApart() {
+    var address = root.address
+    desktop.look(function(now) {
+      var w = now.clients.find(function(c) { return c.address === address })
+      var m = w ? now.monitors.find(function(m) { return m.id === w.monitor }) : null
+      if (!m || w.pinned) return
+      var window = "window = \"address:" + address + "\""
+      if (!w.floating) Hyprland.dispatch("hl.dsp.window.float({ action = \"on\", " + window + " })")
+      desktop.place(address, Model.rectAt(root.kept.place, root.wantedSize, Model.monitorArea(m)))
+      Hyprland.dispatch("hl.dsp.window.pin({ action = \"on\", " + window + " })")
+    })
   }
 
   // A device came or went, or the text size changed: its own size again, from
@@ -139,7 +157,10 @@ Item {
     enabled: root.shown
     function onRawEvent(event) {
       var data = String(event.data)
-      if (event.name === "openwindow" && data.endsWith("," + Quickshell.appId + "," + root.windowTitle)) root.address = "0x" + data.split(",")[0]
+      if (event.name === "openwindow" && data.endsWith("," + Quickshell.appId + "," + root.windowTitle)) {
+        root.address = "0x" + data.split(",")[0]
+        root.standApart()
+      }
     }
   }
 

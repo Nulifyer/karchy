@@ -126,7 +126,7 @@ const small = M.monitorArea({ x: 2560, y: 0, width: 1920, height: 1200, scale: 1
 assert.deepStrictEqual(json(small), { x: 2560, y: 0, width: 1280, height: 800, free: { x: 2560, y: 0, width: 1280, height: 750 } })
 assert.strictEqual(M.monitorArea({ x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 1 }).width, 1080)
 const size = { width: 260, height: 200 }
-for (const text of ["", "{", "null", '{"place": {"right": 1}}', '{"place": {"right": true, "bottom": true, "dx": null, "dy": 1}}', '{"list": {"width": -5, "height": 3}}'])
+for (const text of ["", "{", "null", '{"version": 2, "place": {"right": 1}}', '{"version": 2, "place": {"right": true, "bottom": true, "dx": null, "dy": 1}}', '{"version": 2, "list": {"width": -5, "height": 3}}'])
   assert.deepStrictEqual(json(M.summaryFrom(text)), { place: { right: true, bottom: true, dx: 40, dy: 40 }, list: null, graph: null }, text)
 assert.deepStrictEqual(json(M.rectAt(M.summaryFrom("").place, size, wide)), { x: 2260, y: 1200, ...size })
 assert.deepStrictEqual(json(M.rectAt(M.summaryFrom("").place, size, small)), { x: 3540, y: 550, ...size })
@@ -134,7 +134,9 @@ for (const at of [{ x: 30, y: 60 }, { x: 2200, y: 60 }, { x: 30, y: 1100 }, { x:
   assert.deepStrictEqual(json(M.rectAt(M.placeOf({ ...at, ...size }, wide), size, wide)), { ...at, ...size }, "a place comes back as it was")
 assert.deepStrictEqual(json(M.rectAt(M.placeOf({ x: 2300, y: 50, ...size }, wide), size, small)), { x: 3580, y: 50, ...size })
 assert.deepStrictEqual(json(M.rectAt({ right: false, bottom: false, dx: -80, dy: 0 }, size, wide)), { x: 0, y: 40, ...size })
-assert.deepStrictEqual(json(M.summaryFrom('{"graph": {"width": 400, "height": 300}}').graph), { width: 400, height: 300 })
+assert.deepStrictEqual(json(M.summaryFrom('{"version": 2, "graph": {"width": 400, "height": 300}}').graph), { width: 400, height: 300 })
+
+assert.strictEqual(M.summaryFrom('{"list": {"width": 955, "height": 1549}}').list, null, "a file from before the version isn't used")
 
 // Services' words.
 assert.strictEqual(M.serviceStatus("failed"), "Failed")

@@ -399,9 +399,11 @@ var SUMMARY_PLACE = { right: true, bottom: true, dx: 40, dy: 40 }
 function positive(n) { return typeof n === "number" && isFinite(n) && n > 0 }
 
 // The kept place and sizes, from the text of summary.json. A size is kept
-// only once it was changed by hand: null is the window's own.
+// only once it was changed by hand: null is the window's own. A file without
+// the version can hold the size of a tile, and isn't used.
 function summaryFrom(text) {
   var o = parse(text)
+  if (o.version !== 2) o = {}
   function size(s) { return s && positive(s.width) && positive(s.height) ? { width: s.width, height: s.height } : null }
   var p = o.place
   var whole = p && typeof p.right === "boolean" && typeof p.bottom === "boolean" && isFinite(p.dx) && isFinite(p.dy)
